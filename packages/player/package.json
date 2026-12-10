@@ -1,8 +1,14 @@
 {
   "name": "@gandi-packager/player",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Packaged Scratch / Gandi 3 browser player shell, isolated host layer, and worker bridges.",
-  "keywords": ["scratch", "gandi", "gandi3", "packager", "player"],
+  "keywords": [
+    "scratch",
+    "gandi",
+    "gandi3",
+    "packager",
+    "player"
+  ],
   "type": "module",
   "license": "(MIT AND Apache-2.0)",
   "repository": {
@@ -53,7 +59,7 @@
     "README.md"
   ],
   "peerDependencies": {
-    "@gandi-packager/core": "^0.1.0",
+    "@gandi-packager/core": "^1.0.0",
     "react": "^18.2.0 || ^19.0.0",
     "react-dom": "^18.2.0 || ^19.0.0"
   },

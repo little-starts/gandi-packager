@@ -1,8 +1,15 @@
 {
   "name": "@gandi-packager/ui",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Shared React configuration UI for @gandi-packager.",
-  "keywords": ["scratch", "gandi", "gandi3", "packager", "react", "ui"],
+  "keywords": [
+    "scratch",
+    "gandi",
+    "gandi3",
+    "packager",
+    "react",
+    "ui"
+  ],
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -43,7 +50,7 @@
     "README.md"
   ],
   "peerDependencies": {
-    "@gandi-packager/core": "^0.1.0",
+    "@gandi-packager/core": "^1.0.0",
     "react": "^18.2.0 || ^19.0.0",
     "react-dom": "^18.2.0 || ^19.0.0"
   },

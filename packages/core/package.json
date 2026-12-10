@@ -1,8 +1,17 @@
 {
   "name": "@gandi-packager/core",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Independent Scratch / Gandi 3 project packager core for HTML, ZIP, Electron, WKWebView, and Windows WebView2 targets.",
-  "keywords": ["scratch", "gandi", "gandi3", "packager", "electron", "webview2", "android", "sb3"],
+  "keywords": [
+    "scratch",
+    "gandi",
+    "gandi3",
+    "packager",
+    "electron",
+    "webview2",
+    "android",
+    "sb3"
+  ],
   "type": "module",
   "license": "(MIT AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0)",
   "repository": {
