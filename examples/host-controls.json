@@ -1,0 +1,313 @@
+{
+  "version": 1,
+  "name": "Host control parts",
+  "theme": {
+    "background": "#142d3c",
+    "foreground": "#ffffff",
+    "accent": "#168b97",
+    "radius": 10,
+    "fontSize": 14,
+    "gap": 8,
+    "padding": 10
+  },
+  "components": {
+    "start": {
+      "content": {
+        "type": "column",
+        "layout": {
+          "align": "center"
+        },
+        "children": [
+          {
+            "type": "image",
+            "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAOUlEQVR4nO3OMQEAIAwDMBQjZ0pQMkNDRI89OfLn3NeTqNAREBAQEBAQ2A90T6JCAgICAgICAuuBD2pUWLUDA1csAAAAAElFTkSuQmCC",
+            "alt": "Local artwork",
+            "width": 64,
+            "height": 64
+          },
+          {
+            "type": "text",
+            "text": "Your game"
+          },
+          {
+            "type": "button",
+            "action": "start",
+            "children": [
+              {
+                "type": "row",
+                "layout": {
+                  "align": "center",
+                  "justify": "center",
+                  "wrap": false
+                },
+                "children": [
+                  {
+                    "type": "image",
+                    "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAOUlEQVR4nO3OMQEAIAwDMBQjZ0pQMkNDRI89OfLn3NeTqNAREBAQEBAQ2A90T6JCAgICAgICAuuBD2pUWLUDA1csAAAAAElFTkSuQmCC",
+                    "alt": "",
+                    "width": 24,
+                    "height": 24
+                  },
+                  {
+                    "type": "text",
+                    "text": "Start"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "parts": {
+        "panel": {
+          "background": "#142d3c",
+          "padding": 14,
+          "radius": 16
+        },
+        "button": {
+          "background": "#168b97",
+          "foreground": "#ffffff",
+          "fontSize": 16,
+          "radius": 12
+        },
+        "backdrop": {
+          "background": "#0d202b"
+        }
+      }
+    },
+    "menu": {
+      "parts": {
+        "panel": {
+          "background": "#142d3c"
+        },
+        "close": {
+          "background": "#264c63",
+          "radius": 12
+        },
+        "start": {
+          "background": "#264c63",
+          "foreground": "#ffe4a3",
+          "fontSize": 13,
+          "radius": 8
+        },
+        "pause": {
+          "background": "#264c63",
+          "foreground": "#bcecf0",
+          "fontSize": 13,
+          "radius": 8
+        },
+        "fullscreen": {
+          "foreground": "#bcecf0"
+        },
+        "licenses": {
+          "background": "#264c63",
+          "foreground": "#ffe4a3",
+          "radius": 6
+        }
+      }
+    },
+    "question": {
+      "content": {
+        "type": "row",
+        "layout": {
+          "align": "center",
+          "wrap": true
+        },
+        "children": [
+          {
+            "type": "image",
+            "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAOUlEQVR4nO3OMQEAIAwDMBQjZ0pQMkNDRI89OfLn3NeTqNAREBAQEBAQ2A90T6JCAgICAgICAuuBD2pUWLUDA1csAAAAAElFTkSuQmCC",
+            "alt": "Question artwork",
+            "width": 20,
+            "height": 20
+          },
+          {
+            "type": "text",
+            "text": "{question}"
+          }
+        ]
+      }
+    },
+    "monitor": {
+      "content": {
+        "type": "row",
+        "layout": {
+          "align": "center",
+          "wrap": false
+        },
+        "style": {
+          "gap": 4
+        },
+        "children": [
+          {
+            "type": "image",
+            "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAOUlEQVR4nO3OMQEAIAwDMBQjZ0pQMkNDRI89OfLn3NeTqNAREBAQEBAQ2A90T6JCAgICAgICAuuBD2pUWLUDA1csAAAAAElFTkSuQmCC",
+            "alt": "Monitor artwork",
+            "width": 12,
+            "height": 12
+          },
+          {
+            "type": "text",
+            "text": "{label}"
+          }
+        ]
+      }
+    },
+    "stage": {
+      "placement": {
+        "x": 0.3,
+        "y": 0.01,
+        "width": 0.55,
+        "height": 0.1
+      },
+      "style": {
+        "padding": 0
+      },
+      "content": {
+        "type": "row",
+        "layout": {
+          "align": "center",
+          "justify": "center",
+          "wrap": false
+        },
+        "children": [
+          {
+            "type": "image",
+            "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAOUlEQVR4nO3OMQEAIAwDMBQjZ0pQMkNDRI89OfLn3NeTqNAREBAQEBAQ2A90T6JCAgICAgICAuuBD2pUWLUDA1csAAAAAElFTkSuQmCC",
+            "alt": "Stage artwork",
+            "width": 20,
+            "height": 20
+          },
+          {
+            "type": "text",
+            "text": "Local theme artwork"
+          }
+        ]
+      }
+    },
+    "licenses": {
+      "content": {
+        "type": "row",
+        "layout": {
+          "align": "center"
+        },
+        "children": [
+          {
+            "type": "image",
+            "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAOUlEQVR4nO3OMQEAIAwDMBQjZ0pQMkNDRI89OfLn3NeTqNAREBAQEBAQ2A90T6JCAgICAgICAuuBD2pUWLUDA1csAAAAAElFTkSuQmCC",
+            "alt": "Artwork notice",
+            "width": 20,
+            "height": 20
+          },
+          {
+            "type": "text",
+            "text": "Local artwork; original dependency notices follow."
+          }
+        ]
+      },
+      "parts": {
+        "dialog": {
+          "background": "#142d3c",
+          "radius": 16
+        },
+        "body": {
+          "foreground": "#bcecf0",
+          "fontSize": 13
+        },
+        "close": {
+          "background": "#264c63",
+          "foreground": "#ffe4a3",
+          "fontSize": 15,
+          "radius": 8
+        }
+      }
+    },
+    "menuToggle": {
+      "style": {
+        "background": "#264c63",
+        "foreground": "#ffffff",
+        "radius": 12
+      },
+      "content": {
+        "type": "row",
+        "layout": {
+          "align": "center",
+          "justify": "center",
+          "wrap": false
+        },
+        "style": {
+          "gap": 2
+        },
+        "children": [
+          {
+            "type": "image",
+            "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAOUlEQVR4nO3OMQEAIAwDMBQjZ0pQMkNDRI89OfLn3NeTqNAREBAQEBAQ2A90T6JCAgICAgICAuuBD2pUWLUDA1csAAAAAElFTkSuQmCC",
+            "alt": "",
+            "width": 16,
+            "height": 16
+          },
+          {
+            "type": "text",
+            "text": "≡"
+          }
+        ]
+      }
+    },
+    "loading": {
+      "parts": {
+        "background": {
+          "background": "#0d202b"
+        },
+        "intro": {
+          "background": "#142d3c"
+        },
+        "mark": {
+          "accent": "#35bbc8"
+        },
+        "title": {
+          "foreground": "#ffe4a3",
+          "fontSize": 24
+        },
+        "tip": {
+          "foreground": "#bcecf0",
+          "fontSize": 16
+        },
+        "footer": {
+          "background": "#142d3c",
+          "padding": 12,
+          "radius": 10
+        },
+        "progress": {
+          "accent": "#35bbc8"
+        },
+        "panel": {
+          "foreground": "#bcecf0",
+          "background": "#142d3c",
+          "fontSize": 12
+        },
+        "backdrop": {
+          "background": "#0d202b"
+        }
+      }
+    },
+    "error": {
+      "content": {
+        "type": "text",
+        "text": "Loading diagnostic"
+      },
+      "parts": {
+        "panel": {
+          "background": "#392b20",
+          "radius": 12
+        },
+        "message": {
+          "foreground": "#ffe4a3",
+          "fontSize": 15
+        },
+        "backdrop": {
+          "background": "#21190f"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+/* Host integration only. The original visual rules/assets live under third-party. */
+.controller {
+  --packaged-viewport-width: 100%; --packaged-viewport-height: 100%;
+  --packaged-ui-scale: 1; --packaged-ui-safe-top: env(safe-area-inset-top, 0px);
+  --packaged-ui-safe-right: env(safe-area-inset-right, 0px);
+  font-family: Arial, "Microsoft YaHei", sans-serif;
+}
+.controller button { padding: 0; border-radius: 0; }
+.controller .menu { border-radius: 30px; }
+.controller .menu-button { padding: calc(10px * var(--packaged-ui-scale)) 0; }
+.controller .host-menu-panel { min-width: 0; max-width: none; box-shadow: none; }
+.controller [hidden] { display: none !important; }
+.controller .host-menu-slot { display: flex; flex-direction: column; flex-shrink: 0; gap: calc(6px * var(--packaged-ui-scale)); margin-top: auto; padding-top: calc(12px * var(--packaged-ui-scale)); }
+.controller .host-menu-slot:empty { display: none; }
+.controller .host-menu-slot + .drawer-bottom { margin-top: 0; padding-top: calc(6px * var(--packaged-ui-scale)); }
+/* Thin rounded scrollbar for the drawer when its items overflow. */
+.controller .drawer::-webkit-scrollbar { width: 4px; }
+.controller .drawer::-webkit-scrollbar-track { background: transparent; }
+.controller .drawer::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .28); border-radius: 999px; }
+.controller .drawer::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .45); }
+.controller .host-menu-item { text-decoration: none; justify-content: center; color: inherit; background: transparent; border: 0; cursor: pointer; }
+.controller .host-menu-item[inert] { pointer-events: none; opacity: .5; }
+.controller .host-menu-image { opacity: .85; transition: opacity .15s ease; }
+.controller .host-menu-image:hover, .controller .host-menu-image:focus-visible { opacity: 1; }
+.controller .host-menu-item img { width: auto; max-width: 70%; object-fit: contain; pointer-events: none; }
+.controller .host-menu-item img.host-menu-avatar { width: calc(40px * var(--packaged-ui-scale)); height: calc(40px * var(--packaged-ui-scale)); max-width: none; border-radius: 50%; object-fit: cover; }
+.controller .host-menu-badge { width: calc(42px * var(--packaged-ui-scale)); height: calc(42px * var(--packaged-ui-scale)); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.34); border-radius: 50%; color: rgba(255,255,255,.92); font-size: calc(12px * var(--packaged-ui-scale)); }
+[data-input-locked=true] .controller { visibility: hidden; }
+@media (max-height: 420px) { .controller { --packaged-ui-scale: .8; } }
+@media (prefers-reduced-motion: reduce) { .controller .drawer { transition: none; } }

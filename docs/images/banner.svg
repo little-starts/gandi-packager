@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-label="Gandi Packager" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif">
+  <defs>
+    <!-- Gandi 3 hero: ink background, blue glow from the top right, 64px hairline grid fading out -->
+    <radialGradient id="glow" cx="0.72" cy="-0.12" r="0.9" gradientTransform="translate(0.72 -0.12) scale(1 0.62) translate(-0.72 0.12)">
+      <stop offset="0" stop-color="#2d8cff" stop-opacity=".30"/>
+      <stop offset=".65" stop-color="#2d8cff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse" x="8" y="12">
+      <path d="M64 0H0V64" fill="none" stroke="#ffffff" stroke-opacity=".12" stroke-width="1"/>
+    </pattern>
+    <!-- grid stays on the right and fades toward the text (radial falloff, like the site hero) -->
+    <radialGradient id="gridFade" cx=".88" cy=".28" r=".62" gradientTransform="translate(.88 .28) scale(.62 1) translate(-.88 -.28)">
+      <stop offset=".1" stop-color="#fff" stop-opacity="1"/>
+      <stop offset=".55" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="gridMask"><rect width="1200" height="340" fill="url(#gridFade)"/></mask>
+    <!-- Gandi 3 logo glow (from the official app icon) -->
+    <filter id="g3" filterUnits="userSpaceOnUse" x="-32" y="-32" width="192" height="192" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="6.5" result="w"/>
+      <feComponentTransfer in="w" result="w2"><feFuncA type="linear" slope="0.8"/></feComponentTransfer>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="t"/>
+      <feComponentTransfer in="t" result="t2"><feFuncA type="linear" slope="0.85"/></feComponentTransfer>
+      <feMerge><feMergeNode in="w2"/><feMergeNode in="t2"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="card"><rect width="1200" height="340" rx="26"/></clipPath>
+  </defs>
+  <g clip-path="url(#card)">
+    <rect width="1200" height="340" fill="#0b0d12"/>
+    <rect width="1200" height="340" fill="url(#glow)"/>
+    <rect width="1200" height="340" fill="url(#grid)" mask="url(#gridMask)"/>
+  </g>
+  <rect x=".5" y=".5" width="1199" height="339" rx="25.5" fill="none" stroke="#ffffff" stroke-opacity=".13"/>
+
+  <!-- Gandi 3 app icon -->
+  <g transform="translate(88 98) scale(1.125)">
+    <rect width="128" height="128" rx="30" fill="#0F1014" stroke="#ffffff" stroke-opacity=".1"/>
+    <path d="M35.9 95.21A42 42 0 1 1 92.1 95.21" fill="none" stroke="#FFE600" stroke-width="10" stroke-linecap="round" filter="url(#g3)"/>
+    <circle cx="64" cy="64" r="15.5" fill="none" stroke="#12E8E0" stroke-width="10" filter="url(#g3)"/>
+  </g>
+
+  <text x="276" y="158" font-size="66" font-weight="800" fill="#f3f5f9" letter-spacing="-.5">Gandi <tspan fill="#62aaff">Packager</tspan></text>
+  <text x="280" y="200" font-size="21" fill="#a7afc0">Scratch / Gandi 3 → HTML · ZIP · Windows .exe · macOS · Linux · Android</text>
+  <g font-size="16" font-weight="600">
+    <rect x="280" y="226" width="132" height="34" rx="17" fill="#2d8cff" fill-opacity=".14" stroke="#2d8cff" stroke-opacity=".45"/>
+    <text x="346" y="248" text-anchor="middle" fill="#62aaff">单文件 .exe</text>
+    <rect x="424" y="226" width="132" height="34" rx="17" fill="#46d6a8" fill-opacity=".12" stroke="#46d6a8" stroke-opacity=".4"/>
+    <text x="490" y="248" text-anchor="middle" fill="#46d6a8">Android APK</text>
+    <rect x="568" y="226" width="150" height="34" rx="17" fill="#7b61ff" fill-opacity=".14" stroke="#7b61ff" stroke-opacity=".45"/>
+    <text x="643" y="248" text-anchor="middle" fill="#a99bff">原生 Gandi 3 VM</text>
+  </g>
+  <g transform="translate(280 286)" font-size="14" fill="#6b7385">
+    <circle cx="4" cy="-5" r="3.5" fill="#46d6a8"/>
+    <text x="16" y="0">体积 −61% · 加载快 3 倍 · 2.4K 全屏流畅 12 倍</text>
+  </g>
+</svg>

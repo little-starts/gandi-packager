@@ -1,0 +1,140 @@
+@import './ui-components.css';
+/* Opt-in, authored adapter for the original Gandi GUI. No default overrides. */
+[data-bp-question-theme] .gandi-stage-ui > .stage-question {
+  --g-blocks-field: var(--bp-question-background);
+  --g-blocks-field-text: var(--bp-question-foreground);
+  --g-accent: var(--bp-question-accent);
+  border-radius: var(--bp-question-radius) var(--bp-question-radius) 0 0;
+  padding: var(--bp-question-padding);
+  font-size: var(--bp-question-font-size);
+}
+[data-bp-question-theme] .stage-question-row {gap: var(--bp-question-gap);}
+[data-bp-question-theme] .stage-question-input {
+  border-radius: var(--bp-question-radius);
+  height: max(24px, calc(var(--bp-question-font-size) + 12px));
+}
+[data-bp-question-theme] .stage-question-send {
+  border-radius: var(--bp-question-radius);
+  width: max(24px, calc(var(--bp-question-font-size) + 12px));
+  height: max(24px, calc(var(--bp-question-font-size) + 12px));
+}
+[data-bp-monitor-theme] .gandi-stage-ui .monitor {
+  display: flex;
+  flex-direction: column;
+  --g-monitor-bg: var(--bp-monitor-background);
+  --g-monitor-text: var(--bp-monitor-foreground);
+  --g-monitor-head: var(--bp-monitor-background);
+  --g-monitor-line: var(--bp-monitor-accent);
+  --g-accent: var(--bp-monitor-accent);
+  border-radius: var(--bp-monitor-radius);
+  font-size: var(--bp-monitor-font-size);
+}
+[data-bp-monitor-theme] .monitor-list {flex: 1 1 auto;min-height: 0;height: auto;}
+[data-bp-monitor-theme] .monitor-default {padding: var(--bp-monitor-padding);gap: var(--bp-monitor-gap);}
+[data-bp-monitor-theme] .monitor-row {gap: var(--bp-monitor-gap);align-items: center;}
+/* The original component uses category colors inline; override only the color. */
+[data-bp-monitor-theme] .monitor-value,
+[data-bp-monitor-theme] .monitor-large,
+[data-bp-monitor-theme] .monitor-list-value {
+  background-color: var(--bp-monitor-accent) !important;
+  border-radius: var(--bp-monitor-radius);
+}
+[data-bp-monitor-theme] .monitor-large {font-size: var(--bp-monitor-font-size);}
+[data-bp-monitor-theme] .monitor-list-head,
+[data-bp-monitor-theme] .monitor-list-foot,
+[data-bp-monitor-theme] .monitor-list-input {font-size: inherit;line-height: 1.3;}
+[data-bp-monitor-theme] .monitor-list-value {line-height: 1.3;}
+[data-bp-monitor-theme] .monitor-slider {accent-color: var(--bp-monitor-accent);}
+.bp-stage-decoration {flex: 0 0 auto;pointer-events: none;line-height: 1.3;}
+
+/* Passive virtual-control artwork never moves the hitbox or owns input. */
+[data-bp-virtual-controls-theme] .bp-stage > .bp-virtual-controls > .bp-virtual-control > .bp-stage-decoration[data-slot=virtualControls] {
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;
+}
+[data-bp-virtual-controls-theme] .bp-stage > .bp-virtual-controls > .bp-virtual-control > .bp-stage-decoration[data-slot=virtualControls],
+[data-bp-virtual-controls-theme] .bp-stage > .bp-virtual-controls > .bp-virtual-control > .bp-stage-decoration[data-slot=virtualControls] * {pointer-events:none!important;}
+[data-bp-virtual-controls-theme] .bp-stage > .bp-virtual-controls > .bp-virtual-control > .bp-stage-decoration[data-slot=virtualControls] ~ .bp-virtual-control-label {visibility:hidden;}
+
+/* Stage decoration is passive, below the original GUI and trusted host. The
+ * canvas and extension-owned descendants retain their parents and geometry. */
+[data-bp-stage-theme] .bp-stage {
+  background: var(--bp-stage-background);
+  border-radius: var(--bp-stage-radius);
+}
+[data-bp-stage-theme] .bp-stage > .bp-stage-decoration {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  max-width: 100%;
+  color: var(--bp-stage-foreground);
+  font-size: var(--bp-stage-font-size);
+  padding: var(--bp-stage-padding);
+  gap: var(--bp-stage-gap);
+  pointer-events: none;
+}
+[data-bp-stage-overlay-theme] .bp-extension-overlays > .stage-overlay {
+  background-color: var(--bp-stage-overlay-background, transparent);
+  color: var(--bp-stage-overlay-foreground);
+  font-size: var(--bp-stage-overlay-font-size);
+  border-radius: var(--bp-stage-overlay-radius, 0px);
+  padding: var(--bp-stage-overlay-padding, 0px);
+  gap: var(--bp-stage-overlay-gap, 0px);
+  --g-accent: var(--bp-stage-overlay-accent);
+}
+
+[data-bp-context-menu-theme] body > .context-menu {
+  --theme-color-300: var(--bp-context-menu-background);
+  --theme-color-200: var(--bp-context-menu-accent);
+  --theme-text-primary: var(--bp-context-menu-foreground);
+  --theme-brand-color: var(--bp-context-menu-accent);
+  --g-on-accent: var(--bp-context-menu-foreground);
+  border-radius: var(--bp-context-menu-radius);
+  font-size: var(--bp-context-menu-font-size);
+  padding: var(--bp-context-menu-padding) 0;
+}
+[data-bp-context-menu-theme] .context-menu-item {
+  font-size: inherit;
+  gap: var(--bp-context-menu-gap);
+}
+[data-bp-context-menu-theme] .context-menu > .bp-stage-decoration {
+  padding: 0 var(--bp-context-menu-padding);
+  color: var(--bp-context-menu-foreground);
+}
+[data-bp-toast-theme] .toast-stack {gap: var(--bp-toast-gap);}
+[data-bp-toast-theme] .toast {
+  flex-wrap: wrap;
+  background: var(--bp-toast-background);
+  color: var(--bp-toast-foreground);
+  border-color: var(--bp-toast-accent);
+  border-radius: var(--bp-toast-radius);
+  font-size: var(--bp-toast-font-size);
+  padding: var(--bp-toast-padding);
+  gap: var(--bp-toast-gap);
+}
+[data-bp-toast-theme] .toast > .bp-stage-decoration {flex-basis: 100%;}
+[data-bp-toast-theme] .toast-action {color: var(--bp-toast-accent);}
+[data-bp-toast-theme] .toast-close {color: var(--bp-toast-foreground);}
+/* Retain the original success/error/warn marks and all gesture/dismiss handlers. */
+[data-bp-monitor-range-theme] .monitor-range {
+  --g-panel: var(--bp-monitor-range-background);
+  --g-page: var(--bp-monitor-range-background);
+  --g-text: var(--bp-monitor-range-foreground);
+  --g-text-dim: var(--bp-monitor-range-foreground);
+  --g-monitor-text: var(--bp-monitor-range-foreground);
+  --g-accent: var(--bp-monitor-range-accent);
+  --g-line-strong: var(--bp-monitor-range-accent);
+  border-radius: var(--bp-monitor-range-radius);
+  font-size: var(--bp-monitor-range-font-size);
+  padding: var(--bp-monitor-range-padding);
+  gap: var(--bp-monitor-range-gap);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+}
+[data-bp-monitor-range-theme] .monitor-range-head,
+[data-bp-monitor-range-theme] .monitor-range label,
+[data-bp-monitor-range-theme] .monitor-range input,
+[data-bp-monitor-range-theme] .monitor-range-foot button {font-size: inherit;}
+[data-bp-monitor-range-theme] .monitor-range input,
+[data-bp-monitor-range-theme] .monitor-range-foot button {border-radius: var(--bp-monitor-range-radius);}

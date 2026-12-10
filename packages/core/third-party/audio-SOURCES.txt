@@ -1,0 +1,24 @@
+Authoring-tool audio codecs; never loaded in the exported game.
+
+minimp3-wasm 0.1.0 — Apache-2.0 bindings, CC0 minimp3 decoder
+https://github.com/bashi/minimp3-wasm
+npm gitHead: 12cf7fcd80300ce4dc29075d9e3684c2d8989d47
+The package's original LICENSE is retained in minimp3-wasm/LICENSE.
+Its minimp3 submodule is pinned to 9eea8134f8214f970ce761b97c4f4fc534f87301;
+that revision's CC0 license is retained in minimp3-wasm/minimp3-LICENSE.
+The original JavaScript glue and decoder.opt.wasm are installed from the locked
+npm archive and embedded in the packaging worker without modification.
+
+@modplayjs/stb-vorbis 0.2.2 — BSD-3-Clause TypeScript port of public-domain stb_vorbis
+https://github.com/modplayjs/modplayjs
+npm gitHead: 3e4f628424f0470a98c083376c2e4b45ce6d031e
+The exact upstream LICENSE and NOTICE are retained in modplayjs/.
+Only the stb_vorbis port is used. Other tracker/player ports described in the
+upstream repository-wide NOTICE are not imported by our worker.
+
+The packager's RIFF/PCM/IMA-ADPCM handling, resampling, PCM WAV serialization,
+Scratch MD5 asset naming, cross-scene rewriting, worker operation and settings
+integration are independently authored here. No legacy packager audio code is
+copied or imported. Encoded test recordings are generated from authored sine
+tones; ffmpeg is a fixture-authoring tool and is not shipped or executed by the
+packager. Standard MD5 digests identify assets and are not authentication hashes.

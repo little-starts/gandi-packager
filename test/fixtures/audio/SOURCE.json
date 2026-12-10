@@ -1,0 +1,26 @@
+{
+  "description": "Authored 0.1-second 44100 Hz stereo sine fixture, left 440 Hz at .4, right 880 Hz at .2. Generated with scripts/audio-fixture.mjs. No third-party recordings.",
+  "generator": "ffmpeg version 9.0.2-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers\r",
+  "files": [
+    {
+      "name": "stereo.wav",
+      "sha256": "4e9af2ec03c0a8f34a33c65c5a762626d6e3a02eb4e88af29581f5614fdc6c2d"
+    },
+    {
+      "name": "stereo.mp3",
+      "sha256": "c4bc550800a42052b4a393bf9f997a8a4b993c13734e1430fda32544c0a6353f"
+    },
+    {
+      "name": "stereo.ogg",
+      "sha256": "9e8ef21f4b1b0fa7f505f0f7d45c74a6b640b323868f6d3e49b3c106eec630f7"
+    },
+    {
+      "name": "adpcm.wav",
+      "sha256": "9e3cd6cac0098bff0f0714fcb9e0c9ff604e4ae88778a5693e7bc0452c84995a"
+    },
+    {
+      "name": "mono.mp3",
+      "sha256": "b5f60122b6d059a078b58f95e7195a36ba28e48011ede903e954eb5418d5e4be"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "name": "@gandi-packager/core",
+  "version": "0.1.0",
+  "description": "Independent Scratch / Gandi 3 project packager core for HTML, ZIP, Electron, WKWebView, and Windows WebView2 targets.",
+  "keywords": ["scratch", "gandi", "gandi3", "packager", "electron", "webview2", "android", "sb3"],
+  "type": "module",
+  "license": "(MIT AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/little-starts/gandi-packager.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/little-starts/gandi-packager#readme",
+  "bugs": {
+    "url": "https://github.com/little-starts/gandi-packager/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "import": "./dist/errors.js",
+      "require": "./dist/errors.cjs"
+    },
+    "./runtime-helpers": {
+      "types": "./dist/runtime-helpers.d.ts",
+      "import": "./dist/runtime-helpers.js",
+      "require": "./dist/runtime-helpers.cjs"
+    },
+    "./webview2": {
+      "types": "./dist/webview2.d.ts",
+      "import": "./dist/webview2.js",
+      "require": "./dist/webview2.cjs"
+    },
+    "./android": {
+      "types": "./dist/android.d.ts",
+      "import": "./dist/android.js",
+      "require": "./dist/android.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "generated",
+    "webview2",
+    "android-template",
+    "src/desktop/*.cjs",
+    "src/desktop/*.js",
+    "third-party",
+    "LICENSE",
+    "README.md"
+  ],
+  "dependencies": {
+    "fflate": "0.8.3",
+    "parse5": "7.2.1",
+    "terser": "5.51.3"
+  }
+}

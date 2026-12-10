@@ -1,0 +1,54 @@
+modplayjs — NOTICE
+==================
+
+This project contains code ported from the following reference projects.
+The ports mirror the structure and behavior of the originals; the original
+copyrights and licenses remain in force for that material.
+
+1. OpenMPT — BSD-3-Clause
+   Copyright (C) 2004-2026, OpenMPT Project Developers and Contributors
+   Copyright (C) 1997-2003, Olivier Lapicque (original ModPlug Tracker)
+   Ported from: soundlib (MODTools.cpp and related), per-format quirks.
+   License: BSD-3-Clause.
+   https://github.com/OpenMPT/openmpt
+
+2. libxmp — MIT
+   Copyright (C) 1996-2026 Claudio Matsuoka and Hipolito Carraro Jr
+   Ported from: src/mixer.c, src/mix_all.c, src/effects.c, src/player.c,
+   src/read_event.c, src/flow.c, src/lfo.c, src/filter.c, src/virtual.c,
+   src/loaders/{mod,s3m,xm,it}_load.c, src/loaders/sample.c,
+   src/load_helpers.c, src/common.h, src/include/xmp.h.
+   License: MIT.
+   https://github.com/libxmp/libxmp
+
+3. Paula-Tracker — MIT
+   Copyright (C) 2025 Michael Binder
+   Ported from: paulalib/audio-engine.js (Paula sound engine),
+   paulalib/modloader.js, paulalib/sampleutils.js,
+   src/platform/audio-web.js.
+   License: MIT.
+   https://github.com/RednibCoding/Paula-Tracker
+
+4. cRSID (libcRSID 1.58) — WTF license (public-domain style; author requests
+   attribution)
+   Copyright (C) 2025-2026 Mihály Horváth (Hermit)
+   Ported from: libcRSID/ — C64 SID emulation: 6510 CPU (C64/CPU.c),
+   SID chip (C64/SID*.c/h), CIA (C64/CIA.c), VIC (C64/VIC.c),
+   memory banking (C64/MEM.c), emulation core (C64/C64*.c), PSID/RSID
+   loader (host/file.c), API (libcRSID.c/h).
+   License: WTF — "do what the frick you want", original author asks to be
+   mentioned. All tables (combined waveforms, filter curves, Sinc window,
+   ADSR DAC) are verbatim copies from the reference.
+   https://csdb.dk/release/?id=261057 (reference copy: reference/cRSID-1.58)
+
+5. stb_vorbis — public domain
+   Originally by Sean Barrett (nothings), OpenMPT-bundled copy ported.
+   Ported from: reference/openmpt/include/stb_vorbis/stb_vorbis.c
+   (decoder verified bit-exact against the C build).
+   https://github.com/nothings/stb
+
+6. minimp3 — public domain / CC0
+   By lieff; OpenMPT-bundled copy ported to TypeScript.
+   Ported from: reference/openmpt/include/minimp3/minimp3.h
+   (Layer-III decoder used by fmt-mo3 for MP3-compressed samples).
+   https://github.com/lieff/minimp3

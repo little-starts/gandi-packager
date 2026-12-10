@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Virtual controls appearance",
+  "components": {
+    "virtualControls": {
+      "style": {"background": "#142d3c", "foreground": "#ffffff", "radius": 18},
+      "parts": {
+        "button": {"background": "#264c63", "foreground": "#bcecf0"},
+        "pressedButton": {"background": "#168b97", "foreground": "#ffffff"},
+        "label": {"fontSize": 18},
+        "joystick": {"background": "#142d3c", "radius": 32},
+        "pressedJoystick": {"background": "#264c63"},
+        "knob": {"background": "#bcecf0", "radius": 18},
+        "pressedKnob": {"background": "#35bbc8"}
+      },
+      "content": {
+        "type": "column",
+        "layout": {"align": "center", "justify": "center"},
+        "style": {"padding": 0, "gap": 0, "fontSize": 12},
+        "children": [
+          {"type": "text", "text": "{label}"},
+          {"type": "text", "text": "{value}", "style": {"fontSize": 10}}
+        ]
+      }
+    }
+  }
+}

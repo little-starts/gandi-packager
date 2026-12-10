@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "Native control layout",
+  "theme": {"background": "#142d3c", "foreground": "#e3f8ff", "accent": "#168b97", "fontSize": 14, "radius": 10, "padding": 8, "gap": 6},
+  "components": {
+    "question": {
+      "content": {"type": "text", "text": "Answer the project"},
+      "layout": {"areas": [["decoration", "decoration"], ["prompt", "prompt"], ["submit", "input"]], "columns": [1, 4]},
+      "parts": {
+        "prompt": {"foreground": "#d8edff", "fontSize": 16},
+        "input": {"background": "#fff8e8", "foreground": "#243447", "fontSize": 16, "radius": 6},
+        "submit": {"background": "#176475", "radius": 6}
+      }
+    },
+    "monitor": {
+      "layout": {"areas": [["value"], ["label"], ["slider"]]},
+      "listLayout": {"areas": [["footer"], ["rows"], ["header"]]},
+      "parts": {
+        "label": {"foreground": "#b3d4e8", "fontSize": 12},
+        "value": {"background": "#fff8e8", "foreground": "#243447", "fontSize": 16},
+        "largeValue": {"background": "#fff8e8", "foreground": "#243447", "fontSize": 24},
+        "slider": {"accent": "#f6c573"},
+        "listHeader": {"background": "#176475", "foreground": "#ffffff"},
+        "listFooter": {"background": "#176475", "foreground": "#ffffff"},
+        "listValue": {"background": "#fff8e8", "foreground": "#243447"},
+        "listInput": {"background": "#fff8e8", "foreground": "#243447"}
+      }
+    }
+  }
+}

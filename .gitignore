@@ -1,0 +1,17 @@
+node_modules/
+dist/
+standalone/
+artifacts/
+.cache/
+.local/
+coverage/
+*.local.json
+*.log
+public/runtimes/
+public/native/
+packages/core/generated/
+packages/core/webview2/
+packages/runtime-scratch/
+packages/core/android-template/
+native/android/**/build/
+native/android/.gradle/

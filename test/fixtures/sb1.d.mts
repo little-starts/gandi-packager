@@ -1,0 +1,1 @@
+export function sb1Fixture(version?: string, options?: {compressed?: boolean; badRun?: boolean; hugeBitmap?: boolean; truncatedRun?: boolean; hugeDimensions?: boolean; mismatchedDimensions?: boolean}): Uint8Array;

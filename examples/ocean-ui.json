@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "Ocean",
+  "theme": {"background": "#142d3c", "foreground": "#edf8ff", "accent": "#168b97", "radius": 16},
+  "components": {
+    "menu": {
+      "style": {"padding": 16, "gap": 12},
+      "content": {"type": "column", "children": [
+        {"type": "text", "text": "GAME CONTROLS"},
+        {"type": "row", "children": [
+          {"type": "button", "action": "start", "text": "▶ Play"},
+          {"type": "button", "action": "pause", "text": "Ⅱ Pause"},
+          {"type": "button", "action": "stop", "text": "■ Stop"}
+        ]},
+        {"type": "button", "action": "fullscreen", "text": "Fullscreen"}
+      ]}
+    },
+    "loading": {"content": {"type": "text", "text": "Preparing your adventure… {progress}"}},
+    "start": {"content": {"type": "button", "action": "start", "text": "Start adventure"}},
+    "question": {"style": {"background": "#142d3c", "foreground": "#edf8ff", "radius": 16}},
+    "monitor": {"style": {"background": "#142d3c", "foreground": "#edf8ff"}}
+  }
+}

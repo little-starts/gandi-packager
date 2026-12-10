@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="play-icon hidden" viewBox="0 0 88 88" fill="none">
+  <g filter="url(#filter0_b_play)">
+    <path d="M69.998 44.001C69.998 58.3604 58.3575 70.001 43.998 70.001C29.6386 70.001 17.998 58.3604 17.998 44.001C17.998 29.6416 29.6386 18.001 43.998 18.001C58.3575 18.001 69.998 29.6416 69.998 44.001ZM53.7974 46.6608C55.8071 45.478 55.8071 42.5212 53.7974 41.3384L41.7395 34.242C39.7298 33.0592 37.2177 34.5376 37.2177 36.9031V51.0961C37.2177 53.4616 39.7298 54.94 41.7395 53.7572L53.7974 46.6608Z" fill="white"/>
+  </g>
+  <defs>
+    <filter id="filter0_b_play" x="-1.75" y="-1.75" width="91.5" height="91.5" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feGaussianBlur in="BackgroundImageFix" stdDeviation="0.87"/>
+      <feComposite in2="SourceAlpha" operator="in" result="effect1_backgroundBlur"/>
+      <feBlend mode="normal" in="SourceGraphic" in2="effect1_backgroundBlur" result="shape"/>
+    </filter>
+  </defs>
+</svg>

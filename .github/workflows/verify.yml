@@ -1,0 +1,44 @@
+name: Verify public packages
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.7.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:boundary --staged
+      - run: pnpm audit
+      - run: npm audit --package-lock-only --omit=dev
+        working-directory: packages/gandi-runtime/dependencies
+      - run: node scripts/verify-runtime-dependency-install.mjs
+      - run: pnpm build
+      - run: node scripts/verify-project-sdk.mjs
+      - run: pnpm verify:npm
+      - if: runner.os == 'macOS'
+        run: pnpm native:wkwebview
+      - if: runner.os == 'Windows'
+        run: pnpm native:webview2
+      - run: pnpm test
+      - name: Build pinned runtime and verify example exports
+        if: runner.os == 'Linux'
+        run: |
+          pnpm runtime:snapshot
+          pnpm runtime:deps
+          pnpm runtime:build
+          node scripts/smoke-gandi3.mjs
+          pnpm build:standalone

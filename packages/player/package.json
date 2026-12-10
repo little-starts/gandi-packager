@@ -1,0 +1,68 @@
+{
+  "name": "@gandi-packager/player",
+  "version": "0.1.0",
+  "description": "Packaged Scratch / Gandi 3 browser player shell, isolated host layer, and worker bridges.",
+  "keywords": ["scratch", "gandi", "gandi3", "packager", "player"],
+  "type": "module",
+  "license": "(MIT AND Apache-2.0)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/little-starts/gandi-packager.git",
+    "directory": "packages/player"
+  },
+  "homepage": "https://github.com/little-starts/gandi-packager#readme",
+  "bugs": {
+    "url": "https://github.com/little-starts/gandi-packager/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": [
+    "./dist/style.css",
+    "./dist/host.css"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/index.js",
+      "node": "./dist/index.node.js",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./style.css": "./dist/style.css",
+    "./bridge-v2-worker": {
+      "types": "./dist/bridge-v2-worker.d.ts",
+      "import": "./dist/bridge-v2-worker.js",
+      "default": "./dist/bridge-v2-worker.js"
+    },
+    "./host.js": "./dist/host.js",
+    "./host.css": "./dist/host.css",
+    "./bootstrap.js": "./dist/bootstrap.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "third-party",
+    "LICENSE",
+    "README.md"
+  ],
+  "peerDependencies": {
+    "@gandi-packager/core": "^0.1.0",
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@gandi-packager/core": "workspace:*"
+  },
+  "dependencies": {
+    "@noble/hashes": "1.8.0",
+    "fake-indexeddb": "6.2.8",
+    "fflate": "0.8.3"
+  }
+}

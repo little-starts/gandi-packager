@@ -1,0 +1,9 @@
+Terser 5.51.3
+https://github.com/terser/terser/tree/v5.51.3
+https://www.npmjs.com/package/terser/v/5.51.3
+BSD-2-Clause; original license is included in this directory.
+
+Used by the trusted local Node authoring helper for preload/loader local-name
+mangling and whitespace removal. Terser is an external npm dependency of the
+Node SDK; it is not injected into the protected game or used to execute project
+scripts. Its npm dependencies retain their own license files.

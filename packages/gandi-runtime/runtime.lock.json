@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "id": "gandi3",
+  "repository": "https://github.com/kukemc/gandi3",
+  "commit": "6046f9871ed9af6707b1e1a70e0d2f590e0b7dec",
+  "layout": {
+    "vm": "packages/vm",
+    "render": "packages/render",
+    "editor": "packages/editor",
+    "fx": "packages/fx"
+  },
+  "paths": [
+    "packages/vm",
+    "packages/render",
+    "packages/editor/public/engine",
+    "packages/editor/src/stage/MonitorLayer.tsx",
+    "packages/editor/src/stage/monitors.ts",
+    "packages/editor/src/stage/monitorLabels.ts",
+    "packages/editor/src/stage/monitors.css",
+    "packages/editor/src/stage/Question.tsx",
+    "packages/editor/src/stage/question.css",
+    "packages/editor/src/stage/icon--enter.svg",
+    "packages/editor/src/vm/question.ts",
+    "packages/editor/src/ui/ContextMenu.tsx",
+    "packages/editor/src/ui/context-menu.css",
+    "packages/editor/src/ui/touchDown.ts",
+    "packages/editor/src/ui/toast.ts",
+    "packages/editor/src/ui/Toasts.tsx",
+    "packages/editor/src/ui/toast.css",
+    "packages/editor/src/i18n/core.ts",
+    "packages/editor/src/theme.css",
+    "packages/editor/src/ui/useVirtualRows.ts",
+    "packages/editor/src/vm/displayName.ts",
+    "packages/editor/src/blocks/variables.ts",
+    "packages/editor/src/ui/heldPress.ts",
+    "packages/editor/LICENSE",
+    "packages/fx",
+    "LICENSE"
+  ],
+  "licenseReview": "Local validation only. Third-party code and asset attribution and MPL covered-source delivery are not complete.",
+  "notices": [
+    {
+      "component": "Gandi 3 repository (MIT)",
+      "path": "LICENSE"
+    },
+    {
+      "component": "Scratch VM derivative (MPL-2.0)",
+      "path": "packages/vm/LICENSE"
+    },
+    {
+      "component": "Scratch VM trademark notice",
+      "path": "packages/vm/TRADEMARK"
+    },
+    {
+      "component": "Vendored scratch-parser (BSD-3-Clause)",
+      "path": "packages/vm/src/third-party/scratch-parser/LICENSE"
+    },
+    {
+      "component": "Vendored scratch-parser source attribution",
+      "path": "packages/vm/src/third-party/scratch-parser/NOTICE.md"
+    },
+    {
+      "component": "Scratch renderer derivative (BSD-3-Clause)",
+      "path": "packages/render/LICENSE"
+    },
+    {
+      "component": "Editor stage UI (MIT)",
+      "path": "packages/editor/LICENSE"
+    },
+    {
+      "component": "Gandi lighting, particles and physics (MIT; third-party code has separate licenses)",
+      "path": "packages/fx/LICENSE"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+/* Layout integration only; visual styling comes from the pinned Gandi GUI. */
+.gandi-stage-ui { font-family: var(--g-blocks-font); }
+.gandi-stage-ui { z-index: 3; }
+.bp-stage > .bp-cover, .bp-stage > .bp-play { z-index: 4; }
+.gandi-stage-ui > .monitor-layer { pointer-events: none; }
+.gandi-stage-ui > .stage-question { pointer-events: auto; }

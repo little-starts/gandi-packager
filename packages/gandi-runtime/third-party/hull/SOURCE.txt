@@ -1,0 +1,7 @@
+Hull.js 0.2.10 by Andrii Heonia
+Source: https://registry.npmjs.org/hull.js/-/hull.js-0.2.10.tgz
+Upstream: https://github.com/AndriiHeonia/hull
+
+Retained the geometry for coordinate-pair arrays. Removed the optional
+format module and reject custom coordinate accessors. CommonJS file
+extensions were changed to .cjs. This subset is the renderer-only alias.

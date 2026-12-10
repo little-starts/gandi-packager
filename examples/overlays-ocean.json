@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "name": "Ocean overlays",
+  "theme": {"background": "#142d3c", "foreground": "#e3f8ff", "accent": "#168b97", "fontSize": 16, "radius": 10, "padding": 12, "gap": 8},
+  "components": {
+    "contextMenu": {"content": {"type": "text", "text": "Monitor actions"}},
+    "toast": {"content": {"type": "text", "text": "Notice: {message}"}},
+    "monitorRange": {"content": {"type": "text", "text": "Configure {label}"}},
+    "error": {"content": {"type": "text", "text": "The project could not be opened."}},
+    "licenses": {"content": {"type": "text", "text": "Software and resource notices"}}
+  }
+}

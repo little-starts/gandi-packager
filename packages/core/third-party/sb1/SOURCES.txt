@@ -1,0 +1,20 @@
+Scratch 1 author-side decoder (project Worker only)
+
+scratch-sb1-converter 0.2.7, Scratch Foundation, BSD-3-Clause
+https://github.com/LLK/scratch-sb1-converter
+https://registry.npmjs.org/scratch-sb1-converter/-/scratch-sb1-converter-0.2.7.tgz
+This is also the decoder used by the fixed upstream Gandi VM. The author SDK
+declares its own pinned dependency and does not require a runtime source cache.
+Entry: scratch-sb1-converter/index.js (not its playground main entry).
+
+Transitive dependencies, pinned by pnpm-lock.yaml:
+js-md5 0.7.3, Chen, Yi-Cyuan, MIT, https://github.com/emn178/js-md5
+minilog 3.1.0, MIT, https://github.com/mixu/minilog
+text-encoding 0.7.0, Unlicense OR Apache-2.0,
+https://github.com/inexorabletash/text-encoding
+The complete distributed license texts are retained alongside this file and in
+the generated Worker banner, including both text-encoding license alternatives.
+
+No decoder source was modified. Independently authored validation and adaptation
+reside in packages/core/src/sb1.ts. The test SB1 fixture is generated from authored
+blocks, pixels and PCM by test/fixtures/sb1.mjs; no upstream project is copied.

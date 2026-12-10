@@ -1,0 +1,7 @@
+fake-indexeddb 6.2.8, Apache-2.0
+Source: https://github.com/dumbmatter/fakeIndexedDB
+Distribution: npm fake-indexeddb@6.2.8, pinned in packages/player/package.json.
+The browser bootstrap bundles the original JavaScript implementation. The
+packager's persistence adapter reads its pinned raw store representation to
+preserve committed records and auto-increment generators across player loads.
+Original license: LICENSE in this directory.

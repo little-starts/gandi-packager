@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "Gandi Ocean",
+  "components": {
+    "question": {
+      "style": {"background": "#142d3c", "foreground": "#edf8ff", "accent": "#168b97", "fontSize": 16, "radius": 12, "padding": 10, "gap": 10},
+      "content": {"type": "row", "style": {"gap": 8}, "children": [
+        {"type": "text", "text": "游戏问答", "style": {"accent": "#168b97"}},
+        {"type": "text", "text": "按 Enter 提交", "style": {"fontSize": 12}}
+      ]}
+    },
+    "monitor": {
+      "style": {"background": "#142d3c", "foreground": "#edf8ff", "accent": "#168b97", "fontSize": 14, "radius": 10, "padding": 5, "gap": 4},
+      "content": {"type": "column", "children": [{"type": "text", "text": "数值 · {label}", "style": {"fontSize": 10}}]}
+    }
+  }
+}

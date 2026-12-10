@@ -1,0 +1,59 @@
+{
+  "time": "2026-12-10T13:14:54.714Z",
+  "scope": "Built Node ESM and CJS SDK, real worker_threads; clean child exit within 30 seconds.",
+  "hashes": {
+    "esm": "b6bdaa36233223924a4d02a828c7d7c3be7f5b5cbe84752c5f0d64e848409800",
+    "cjs": "efece83d2226e84e34b4e111a0705a26fa0d5b7cf1e55df954050766515499f1",
+    "worker": "20a554140d977bb514b4cedef560bff0442f0b0d9a99dd92fd564193e61c36ac"
+  },
+  "checks": [
+    {
+      "format": "esm",
+      "blob": true,
+      "store": true,
+      "boundedUnpack": true,
+      "cancelInWorker": true,
+      "retry": true,
+      "inputsIntact": true,
+      "legacyAPI": true,
+      "legacyLoaderCancellation": true,
+      "textureLimit": true,
+      "sb1": true,
+      "sb1Cancellation": true,
+      "sb1LegacyDefaultAudio": true,
+      "sb1MalformedMedia": true,
+      "legacyConversionEvents": true,
+      "legacyConversionStats": true,
+      "legacyAudioCancellation": true,
+      "lightweightErrors": true,
+      "errorConstructorIdentity": true,
+      "errorEntryInputs": [
+        "packages/core/dist/errors.js"
+      ]
+    },
+    {
+      "format": "cjs",
+      "blob": true,
+      "store": true,
+      "boundedUnpack": true,
+      "cancelInWorker": true,
+      "retry": true,
+      "inputsIntact": true,
+      "legacyAPI": true,
+      "legacyLoaderCancellation": true,
+      "textureLimit": true,
+      "sb1": true,
+      "sb1Cancellation": true,
+      "sb1LegacyDefaultAudio": true,
+      "sb1MalformedMedia": true,
+      "legacyConversionEvents": true,
+      "legacyConversionStats": true,
+      "legacyAudioCancellation": true,
+      "lightweightErrors": true,
+      "errorConstructorIdentity": true,
+      "errorEntryInputs": [
+        "packages/core/dist/errors.cjs"
+      ]
+    }
+  ]
+}

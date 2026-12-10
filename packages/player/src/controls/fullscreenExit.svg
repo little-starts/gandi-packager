@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="exit-fullscreen-icon hidden" viewBox="0 0 88 88" fill="none">
+  <g filter="url(#filter0_b_exit)">
+    <path d="M40.94 39C40.94 39.89 40.22 40.61 39.33 40.61L25.21 40.61C23.77 40.61 23.06 38.86 24.08 37.86L38.21 23.97C39.22 22.97 40.94 23.69 40.94 25.11V39Z" fill="white"/>
+    <path d="M37.36 30.88L31.05 37.09L21.52 27.72C20.83 27.04 20.83 25.94 21.52 25.26L25.34 21.51C26.03 20.83 27.14 20.83 27.83 21.51L37.36 30.88Z" fill="white"/>
+    <path d="M47.06 39.01C47.06 39.9 47.78 40.61 48.67 40.61L62.79 40.61C64.23 40.61 64.94 38.87 63.92 37.86L49.79 23.98C48.78 22.98 47.06 23.7 47.06 25.12V39.01Z" fill="white"/>
+    <path d="M50.63 30.89L56.95 37.1L66.48 27.73C67.17 27.05 67.17 25.95 66.48 25.27L62.66 21.52C61.97 20.84 60.86 20.84 60.17 21.52L50.63 30.89Z" fill="white"/>
+    <path d="M40.94 49C40.94 48.12 40.22 47.4 39.33 47.4L25.21 47.4C23.77 47.4 23.06 49.14 24.08 50.15L38.21 64.03C39.22 65.03 40.94 64.31 40.94 62.89V49Z" fill="white"/>
+    <path d="M37.36 57.12L31.05 50.91L21.52 60.28C20.83 60.96 20.83 62.06 21.52 62.74L25.34 66.49C26.03 67.17 27.14 67.17 27.83 66.49L37.36 57.12Z" fill="white"/>
+    <path d="M47.06 49C47.06 48.11 47.78 47.39 48.67 47.39H62.79C64.23 47.39 64.94 49.14 63.92 50.15L49.79 64.03C48.78 65.03 47.06 64.31 47.06 62.89V49Z" fill="white"/>
+    <path d="M50.63 57.12L56.95 50.91L66.48 60.28C67.17 60.96 67.17 62.06 66.48 62.74L62.66 66.49C61.97 67.17 60.86 67.17 60.17 66.49L50.63 57.12Z" fill="white"/>
+  </g>
+  <defs>
+    <filter id="filter0_b_exit" x="-1.75" y="-1.75" width="91.5" height="91.5" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feGaussianBlur in="BackgroundImageFix" stdDeviation="0.87"/>
+      <feComposite in2="SourceAlpha" operator="in" result="effect1_backgroundBlur"/>
+      <feBlend mode="normal" in="SourceGraphic" in2="effect1_backgroundBlur" result="shape"/>
+    </filter>
+  </defs>
+</svg>

@@ -1,0 +1,4 @@
+.bp-ui-component.ui-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bp-ui-component.ui-column{display:flex;flex-direction:column;gap:8px}
+.bp-ui-component.ui-text{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.bp-ui-component.ui-image{display:block;max-width:100%;flex:0 0 auto;object-fit:contain;pointer-events:none;user-select:none}

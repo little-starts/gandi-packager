@@ -1,0 +1,17 @@
+Author-side Windows icon resource editing:
+
+resedit 3.1.0 — MIT
+https://www.npmjs.com/package/resedit/v/3.1.0
+https://github.com/jet2jet/resedit-js
+Archive integrity: sha512-i6CN8E6FzTpzsGq/oUnm2GTWhddpZEbnAE+zeNwqTppucTK7xd178q1xWEMrFb+nLnCh+geDqZ4QwhFN8VEgVQ==
+License text: resedit/LICENSE
+
+pe-library 2.0.1 — MIT
+https://www.npmjs.com/package/pe-library/v/2.0.1
+https://github.com/jet2jet/pe-library-js
+Archive integrity: sha512-/qjYFqNSlq59B5DI36am++5/3gMgh02QnzpYigrwrW6s+QpU0mHf09/iA4wjTu21UUxodyV7ZCetV5MiDhaN/A==
+License text: pe-library/LICENSE
+
+The application-icon validation, integration and fixture are independently
+authored. No predecessor packager resource-editor implementation is copied.
+These packages are bundled in the authoring SDK/tool, not the game's runtime.
