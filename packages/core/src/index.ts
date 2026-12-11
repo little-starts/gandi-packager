@@ -42,6 +42,8 @@ export {zipFiles,unzipFiles} from './archive';
 export {createElectronTarget, validateElectronSettings, electronArchives, type ElectronDistribution, type ElectronUniversalDistribution, type ElectronTargetDistribution, type ElectronSettings, type ElectronTargetOptions, type ElectronPostProcessContext} from './desktop/electron';
 export {electronDistributions} from './desktop/distributions';
 export {macOSDependencyNotices} from './desktop/macos';
+export {createWebView2Target, createAndroidTarget, validateAndroidSettings, defaultAndroidPackageName, webview2TargetId, androidTargetId,
+  type NativeTargetId, type NativeBuildRequest, type NativeBuildResult, type NativeBuilder, type NativeTargetOptions, type AndroidSettings} from './desktop/native';
 export {createWKWebViewTarget, validateWKWebViewManifest, validateWKWebViewShell, wkwebviewShellFromURL, wkwebviewShellFromZIP,
   wkwebviewTargetId, maximumWKWebViewShellBytes, type WKWebViewShellManifest, type WKWebViewShell, type WKWebViewShellLoader, type WKWebViewTargetOptions} from './desktop/wkwebview';
 

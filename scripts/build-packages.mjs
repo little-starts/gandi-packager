@@ -65,6 +65,7 @@ async function buildNodeEntries() {
         entry: {
           webview2: 'packages/core/src/webview2.ts',
           android: 'packages/core/src/android.ts',
+          'native-build': 'packages/core/src/native-build.ts',
         },
         formats: ['es', 'cjs'],
         fileName: (format, entry) => `${entry}.${format === 'es' ? 'js' : 'cjs'}`,

@@ -40,7 +40,7 @@ describe('standalone tool data boundary', () => {
     const all=nodes(parse(String(artifact.source)));
     const styles=all.filter(x=>x.tagName==='link').map(x=>x.attrs.find(a=>a.name==='href')!.value);
     expect(styles).toHaveLength(1);
-    expect(Buffer.from(styles[0].split(',')[1],'base64').toString()).toContain('.app-shell');
+    expect(Buffer.from(styles[0].split(',')[1],'base64').toString()).toContain('.gp-app');
     expect(String(artifact.source)).toContain('Licenses and sources');
   },15000);
   it('builds a deterministic archive and rejects altered runtime files before producing HTML', async () => {

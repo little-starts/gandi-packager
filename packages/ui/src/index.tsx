@@ -1,9 +1,13 @@
 import {WKWebViewOptions} from './WKWebViewOptions';
 import {createWKWebViewTarget, wkwebviewTargetId, wkwebviewShellFromURL, wkwebviewShellFromZIP, maximumWKWebViewShellBytes, type WKWebViewShellLoader} from '@gandi-packager/core';
-import {useEffect, useRef, useState} from 'react';
-import {createPackager, defaultPlayerOptions, projectPlayerOptions, defaultPresentation, validatePresentation, type Presentation, type ExportTarget, type InspectedProject, type PackagerPlugin, type PlayerOptions, type PlayerOptionConstraints, type RuntimeAdapter, type ProjectSource} from '@gandi-packager/core';
-import {createElectronTarget, electronDistributions, validateElectronSettings, type ElectronTargetDistribution, type ElectronSettings, type ElectronTargetOptions, type ProgressEvent} from '@gandi-packager/core';
+import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {createPackager, defaultPlayerOptions, projectPlayerOptions, validatePresentation, type Presentation, type ExportTarget, type InspectedProject, type PackagerPlugin, type PlayerOptions, type PlayerOptionConstraints, type RuntimeAdapter, type ProjectSource} from '@gandi-packager/core';
+import {createElectronTarget, electronDistributions, validateElectronSettings, type ElectronTargetDistribution, type ElectronTargetOptions, type ElectronSettings, type ProgressEvent} from '@gandi-packager/core';
+import {createWebView2Target, createAndroidTarget, validateAndroidSettings, webview2TargetId, androidTargetId, type AndroidSettings, type NativeBuilder, type NativeTargetId} from '@gandi-packager/core';
+import {AndroidOptions} from './AndroidOptions';
+import {createNativeBuildClient, type NativeStatus} from './native-client';
 import {DesktopOptions, desktopLabel} from './DesktopOptions';
+import {DesktopWindowOptions} from './DesktopWindowOptions';
 import {createDesktopSource} from './desktop-source';
 import {RuntimeOptions} from './RuntimeOptions';
 import './style.css';
@@ -19,28 +23,86 @@ import {VirtualControlOptions} from './VirtualControlOptions';
 import {defaultVirtualControls, type VirtualControlsSettings} from '@gandi-packager/core';
 import {defaultAudioSettings, type AudioSettings} from '@gandi-packager/core';
 import {readAuthoringSettings, writeAuthoringSettings, type AuthoringExtension} from './authoring';
+import {Field, FileButton, Group, Toggle} from './controls';
+import {GandiMark, Icon, type IconName} from './Icons';
+import {androidStageImage, benchmarkImage} from './assets';
 export type {AuthoringExtension} from './authoring';
 
 const storedPreference=(key:string)=>{try{return localStorage.getItem(key);}catch{return null;}};
 const savePreference=(key:string,value:string)=>{try{localStorage.setItem(key,value);}catch{/* Preferences must not prevent packaging when browser storage is denied. */}};
+const megabytes = (bytes: number, digits = 1) => `${(bytes / 1048576).toFixed(digits)} MB`;
 
 const labels = {
-  zh: {intro: '把作品带到更多地方', subtitle: '从本地作品到可独立运行的网页。使用 Gandi 3，调整体验，然后导出。',
-    import: '导入作品', configure: '配置', preview: '预览', export: '导出', file: '选择作品文件', drop: '拖入作品，或点击选择',
-    support: '支持 Scratch / Gandi 项目文件', runtime: '运行时', runtimeURL: '运行时资源地址', title: '作品名称',
-    width: '舞台宽度', height: '舞台高度', autoplay: '打开后自动运行', fps: '帧率', advanced: '运行设置',
-    turbo: '加速模式', compiler: '启用编译器', interpolation: '运动插值', pen: '高质量画笔', limits: '可用设置取决于所选运行时。灰色设置不受支持。',
-    build: '生成预览', download: '生成并下载', cancel: '取消', target: '导出格式', empty: '先导入一个作品',
-    privacy: '本地文件在浏览器中处理', progress: '正在处理', success: '已生成', theme: '切换主题', ready: '准备就绪',
-    scenes: '场景', assets: '资源', extensions: '扩展', note: '独立文件适合直接打开；ZIP 适合托管网站和包含额外资源的作品。'},
-  en: {intro: 'Take your project further', subtitle: 'Turn a local project into a standalone experience. Run with Gandi 3, make it yours, and export.',
-    import: 'Import', configure: 'Configure', preview: 'Preview', export: 'Export', file: 'Choose project file', drop: 'Drop a project, or choose a file',
-    support: 'Scratch / Gandi project files', runtime: 'Runtime', runtimeURL: 'Runtime resource URL', title: 'Project title',
-    width: 'Stage width', height: 'Stage height', autoplay: 'Start automatically', fps: 'Frame rate', advanced: 'Runtime settings',
-    turbo: 'Turbo mode', compiler: 'Enable compiler', interpolation: 'Motion interpolation', pen: 'High-quality pen', limits: 'Available settings are provided by Gandi 3. Disabled settings are unsupported.',
-    build: 'Build preview', download: 'Build and download', cancel: 'Cancel', target: 'Output format', empty: 'Import a project to start',
-    privacy: 'Local files are processed in your browser', progress: 'Working', success: 'Created', theme: 'Toggle theme', ready: 'Ready',
-    scenes: 'Scenes', assets: 'Assets', extensions: 'Extensions', note: 'A single HTML file can open directly. ZIP is suited to hosting and projects with additional resources.'}
+  zh: {
+    heroBadge: '基于 Gandi 3 运行时', heroTitle: '把作品打包成', heroAccent: '能独立运行', heroTail: '的游戏',
+    heroText: '上传 Scratch 或 Gandi 作品，调好舞台、加载画面和按键，导出成网页或 Windows、macOS、Linux 应用。全程在你的浏览器里完成。',
+    heroChips: ['HTML · ZIP', 'Windows · macOS · Linux', '原生 Gandi 3 VM'], heroProof: '体积 −61% · 加载快 3 倍 · 2.4K 全屏流畅 12 倍',
+    drop: '拖入作品，或点击上传', support: 'Scratch 3 / 2 / 1 与 Gandi 作品文件', file: '选择作品文件',
+    privacy: '作品只在本机处理，不会上传到服务器', reading: '正在读取作品…',
+    replace: '换一个', startSetup: '开始设置', scenes: '场景', targets: '角色与舞台', assets: '素材', extensions: '扩展',
+    upload: '上传作品', configure: '设置', preview: '预览', export: '导出', step: '步骤',
+    configureText: '导入时已读取作品保存的舞台尺寸等设置；文件未保存的项使用默认值，仍可手动调整。',
+    tabs: {basic: '基本信息', runtime: '运行', loading: '加载画面', media: '声音与造型', controls: '虚拟按键', ui: '界面组件', extra: '更多选项', presets: '保存与恢复'},
+    saveSettings: '保存 / 套用设置',
+    project: '作品', stage: '舞台', title: '作品名称', titleHint: '网页标题、窗口标题和默认文件名都用它',
+    width: '舞台宽度', height: '舞台高度', size: '舞台尺寸', fps: '帧率', fpsHint: '0 表示跟随显示器刷新率', pixels: '像素', custom: '自定义', customHint: '最大 4096',
+    autoplay: '打开后自动运行', autoplayHint: '关闭时玩家要先点绿旗',
+    uiPackage: '游戏界面组件包', uiPackageHint: '替换询问框、监视器和菜单的外观；JSON，不超过 64 KiB', defaultUI: '默认界面', chooseFile: '选择文件', resetUI: '恢复默认界面',
+    previewText: '按当前设置生成一次网页版，和导出结果一致。', build: '生成预览', rebuild: '重新生成', notBuilt: '还没有生成预览', stale: '设置已改动，预览已过期', fresh: '预览已是最新',
+    onPhone: '在手机上的样子', phoneText: '打包后的作品在安卓真机上运行的截图：竖屏时舞台居中，右上角是播放器菜单。',
+    extensionsBundled: (n: number) => `${n} 个扩展会一起打进产物`, noExtensions: '作品没有使用扩展', offline: '可以离线运行',
+    noCovers: '未设置封面', noCoversHint: '加载时只显示提示文字和进度条', coversSet: (n: number) => `已设置 ${n} 个封面`,
+    exportText: '选一种格式下载。桌面应用会额外下载对应平台的 Electron 组件。',
+    web: '网页', desktop: '桌面应用', other: '其他格式', recommended: '推荐', smaller: '体积更小',
+    html: '单个文件，双击就能打开，也方便发给别人', zip: '适合托管到网站，以及有额外资源的作品', zipOne: '作品素材合成一个资源文件',
+    electron: 'Electron 应用', macDesc: 'Electron 或系统 WebKit', architecture: '架构',
+    winElectron: '自带浏览器内核，兼容性最好，体积较大', webview2: '单个 .exe，用系统自带的 WebView2，体积小', singleExe: '单文件',
+    webview2Note: '导出一个 x64 的单文件 .exe，使用 Windows 自带的 Edge WebView2 运行时（Windows 11 已内置，Windows 10 可能需要安装）。由本机的 .NET Framework 编译器生成，不需要下载 Electron。',
+    mobile: '手机', android: '安卓安装包，在本机用 Gradle 编译', nativeChecking: '正在检查本机构建工具…', nativeUnavailable: '本机暂时不能构建',
+    nativeNoService: '需要用 pnpm dev 启动打包器，由本机构建服务编译。',
+    androidSetup: '需要本机安装 JDK 17、Android SDK 35 和 Gradle 8.8，并设置 GANDI_ANDROID_HOME（或 JAVA_HOME、ANDROID_HOME、GANDI_GRADLE），然后重启 pnpm dev。',
+    webview2Setup: '需要在 Windows 上运行，并装有 .NET Framework 4.x 编译器。',
+    download: '生成并下载', cancel: '取消', working: '正在处理', success: '已生成', downloadAgain: '再次下载', failed: '生成失败', cancelled: '已取消',
+    ready: '准备就绪', restored: '已恢复打包设置',
+    whyLabel: '为什么更快', whyTitle: '直接用 Gandi 3 的虚拟机运行', whyText: '打出来的包里是原生 Gandi 3 VM，不经过兼容层。同一个作品，体积更小、启动更快，高分辨率全屏也能保持流畅。',
+    facts: [['−61%', '产物体积'], ['3×', '加载速度'], ['12×', '2.4K 全屏帧率']] as const, benchAlt: 'Gandi Packager 与 TurboWarp Packager 的性能对比',
+    performance: '性能', theme: '切换主题', language: 'EN', dismiss: '关闭', footer: '作品只在你的浏览器里处理', checking: '正在读取运行时能力…'
+  },
+  en: {
+    heroBadge: 'Powered by the Gandi 3 runtime', heroTitle: 'Package your project as a', heroAccent: 'standalone', heroTail: ' game',
+    heroText: 'Upload a Scratch or Gandi project, tune the stage, loading screen and controls, then export a web page or a Windows, macOS or Linux app. Everything happens in your browser.',
+    heroChips: ['HTML · ZIP', 'Windows · macOS · Linux', 'Native Gandi 3 VM'], heroProof: '61% smaller · 3× faster loading · 12× smoother at 2.4K fullscreen',
+    drop: 'Drop a project, or click to upload', support: 'Scratch 3 / 2 / 1 and Gandi project files', file: 'Choose project file',
+    privacy: 'Your project is processed on this device and never uploaded', reading: 'Reading project…',
+    replace: 'Replace', startSetup: 'Start setup', scenes: 'Scenes', targets: 'Sprites & stages', assets: 'Assets', extensions: 'Extensions',
+    upload: 'Upload', configure: 'Configure', preview: 'Preview', export: 'Export', step: 'Step',
+    configureText: 'Saved stage dimensions and other settings were read on import. Missing settings use defaults; adjust anything here.',
+    tabs: {basic: 'Basics', runtime: 'Runtime', loading: 'Loading screen', media: 'Sound & costumes', controls: 'Touch controls', ui: 'Player UI', extra: 'More options', presets: 'Save & restore'},
+    saveSettings: 'Save / apply settings',
+    project: 'Project', stage: 'Stage', title: 'Project title', titleHint: 'Used for the page title, window title and default filename',
+    width: 'Stage width', height: 'Stage height', size: 'Stage size', fps: 'Frame rate', fpsHint: '0 follows the display refresh rate', pixels: 'px', custom: 'Custom', customHint: 'Up to 4096',
+    autoplay: 'Start automatically', autoplayHint: 'When off, players click the green flag to start',
+    uiPackage: 'Player UI package', uiPackageHint: 'Restyles questions, monitors and menus; JSON up to 64 KiB', defaultUI: 'Default', chooseFile: 'Choose file', resetUI: 'Reset appearance',
+    previewText: 'Builds the web version with the current settings, exactly as it will be exported.', build: 'Build preview', rebuild: 'Rebuild', notBuilt: 'No preview yet', stale: 'Settings changed; preview is out of date', fresh: 'Preview is up to date',
+    onPhone: 'On a phone', phoneText: 'A packaged project running on an Android phone: the stage is centred in portrait, with the player menu at the top right.',
+    extensionsBundled: (n: number) => `${n} extensions are bundled into the output`, noExtensions: 'The project uses no extensions', offline: 'Runs offline',
+    noCovers: 'No covers set', noCoversHint: 'Loading shows only tips and the progress bar', coversSet: (n: number) => `${n} covers set`,
+    exportText: 'Choose a format to download. Desktop apps also download the Electron runtime for that platform.',
+    web: 'Web', desktop: 'Desktop apps', other: 'Other formats', recommended: 'Recommended', smaller: 'Smaller',
+    html: 'A single file that opens directly and is easy to share', zip: 'For hosting on a website or projects with extra resources', zipOne: 'Project assets combined into one resource file',
+    electron: 'Electron app', macDesc: 'Electron or system WebKit', architecture: 'Architecture',
+    winElectron: 'Bundles its own browser engine; most compatible, larger download', webview2: 'One small .exe that uses the WebView2 built into Windows', singleExe: 'Single file',
+    webview2Note: 'Exports one x64 .exe that runs on the Edge WebView2 runtime built into Windows 11 (Windows 10 may need to install it). Compiled by the .NET Framework compiler on this computer; no Electron download.',
+    mobile: 'Mobile', android: 'An Android installer, compiled with Gradle on this computer', nativeChecking: 'Checking build tools on this computer…', nativeUnavailable: 'This computer cannot build it yet',
+    nativeNoService: 'Start the packager with pnpm dev so its local build service can compile this.',
+    androidSetup: 'Install JDK 17, Android SDK 35 and Gradle 8.8, set GANDI_ANDROID_HOME (or JAVA_HOME, ANDROID_HOME and GANDI_GRADLE), then restart pnpm dev.',
+    webview2Setup: 'Needs Windows with the .NET Framework 4.x compiler.',
+    download: 'Build and download', cancel: 'Cancel', working: 'Working', success: 'Created', downloadAgain: 'Download again', failed: 'Export failed', cancelled: 'Cancelled',
+    ready: 'Ready', restored: 'Packaging settings restored',
+    whyLabel: 'Why it is faster', whyTitle: 'Runs directly on the Gandi 3 VM', whyText: 'Packages contain the native Gandi 3 VM with no compatibility layer. The same project is smaller, starts faster and stays smooth in high-resolution fullscreen.',
+    facts: [['−61%', 'Output size'], ['3×', 'Loading speed'], ['12×', '2.4K fullscreen FPS']] as const, benchAlt: 'Gandi Packager compared with TurboWarp Packager',
+    performance: 'Performance', theme: 'Toggle theme', language: '中文', dismiss: 'Dismiss', footer: 'Your project is processed in your browser', checking: 'Reading runtime capabilities…'
+  }
 };
 
 export interface PackagerAppProps {
@@ -63,13 +125,45 @@ export interface PackagerAppProps {
   /** Optional trusted brand artwork/text for built-in intro screens. */
   loadingBrand?: LoadingBrand;
   authoring?: AuthoringExtension;
+  /**
+   * Builds WebView2 .exe and Android APK files. These need a native compiler, so a browser
+   * page cannot do it alone. Pass a builder, a URL of a local build service, or false to hide
+   * them. Default: the packager dev server's own service at ./__native-build.
+   */
+  nativeBuilder?: NativeBuilder | string | false;
 }
 
-export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: installedRuntime, plugins = [], importPanel, renderImportPanel, exportTargets = [], desktopDistributions = electronDistributions, createDesktopTarget = createElectronTarget, renderAppearanceExtras, legacySettings, loadingBrand, authoring}: PackagerAppProps) {
+type Task = 'import' | 'settings' | 'preview' | 'export';
+type Tab = 'basic' | 'runtime' | 'loading' | 'media' | 'controls' | 'ui' | 'extra' | 'presets';
+type Platform = ElectronTargetDistribution['platform'];
+const stagePresets = [[480, 360, '4 : 3'], [640, 360, '16 : 9'], [1280, 720, '16 : 9 HD']] as const;
+const platformIcon: Record<Platform, IconName> = {win32: 'windows', darwin: 'apple', linux: 'linux'};
+const platformName: Record<Platform, string> = {win32: 'Windows', darwin: 'macOS', linux: 'Linux'};
+const archOrder: string[] = ['universal', 'x64', 'arm64', 'ia32', 'armv7l'];
+
+function Brand({brand}: {brand: string}) {
+  const split = brand.match(/^(.*\S)\s+(\S+)$/);
+  return <span className="gp-brand-text">{split ? <>{split[1]} <em>{split[2]}</em></> : brand}</span>;
+}
+
+function FormatCard({active, disabled, icon, title, tag, detail, note, noteTitle, onSelect, children}: {
+  active: boolean; disabled?: boolean; icon: IconName; title: string; tag?: string; detail: string; note?: string; noteTitle?: string; onSelect(): void; children?: ReactNode;
+}) {
+  const choose = () => {if (!disabled) onSelect();};
+  return <div className={`gp-fmt${active ? ' is-on' : ''}${disabled ? ' is-off' : ''}`} role="radio" aria-checked={active} aria-disabled={disabled || undefined} tabIndex={disabled ? -1 : 0}
+    onClick={event => {if (!(event.target as HTMLElement).closest('select')) choose();}}
+    onKeyDown={event => {if ((event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) {event.preventDefault(); choose();}}}>
+    <span className="gp-fmt-ic"><Icon name={icon}/></span>
+    <span className="gp-fmt-body"><b>{title}{tag && <span className="gp-tag blue">{tag}</span>}</b><span className="gp-fmt-d">{detail}</span>
+      {note && <span className="gp-fmt-note" title={noteTitle}>{note}</span>}{children}</span>
+  </div>;
+}
+
+export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: installedRuntime, plugins = [], importPanel, renderImportPanel, exportTargets = [], desktopDistributions = electronDistributions, createDesktopTarget = createElectronTarget, renderAppearanceExtras, legacySettings, loadingBrand, authoring, nativeBuilder = './__native-build'}: PackagerAppProps) {
   const [locale, setLocale] = useState<'zh' | 'en'>(() => storedPreference('bp-language') === 'en' ? 'en' : 'zh');
   const [theme, setTheme] = useState(() => storedPreference('bp-theme') || 'dark');
   const t = labels[locale];
-  const [step, setStep] = useState(0);
+  const [tab, setTab] = useState<Tab>('basic');
   const [project, setProject] = useState<InspectedProject | null>(null);
   const [authoringState, setAuthoringState] = useState(() => authoring?.createState());
   const [filename, setFilename] = useState('');
@@ -82,6 +176,16 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
   const [target, setTarget] = useState('html');
   const [desktopSettings, setDesktopSettings] = useState<ElectronSettings>({version:'1.0.0',windowMode:'window',windowControls:'default',escapeBehavior:'unfullscreen-only'});
   const [desktopFiles, setDesktopFiles] = useState<Record<string,File | undefined>>({});
+  const [androidSettings, setAndroidSettings] = useState<AndroidSettings>({packageName: '', orientation: 'unspecified', fullscreen: true});
+  // Native targets need a trusted local compiler. Ask it once what it can build here.
+  const [native] = useState(() => typeof nativeBuilder === 'string' ? createNativeBuildClient(new URL(nativeBuilder, typeof document === 'undefined' ? 'http://localhost/' : document.baseURI).href) : undefined);
+  const [nativeStatus, setNativeStatus] = useState<NativeStatus[] | null>(() => typeof nativeBuilder === 'function'
+    ? [{target: webview2TargetId, available: true}, {target: androidTargetId, available: true}] : nativeBuilder === false ? [] : null);
+  const nativeBuild: NativeBuilder | undefined = typeof nativeBuilder === 'function' ? nativeBuilder : native?.build;
+  const builtInNative = (id: NativeTargetId) => nativeBuilder !== false && !exportTargets.some(item => item.id === id);
+  const nativeState = (id: NativeTargetId) => nativeStatus?.find(item => item.target === id);
+  const selectedWebView2 = builtInNative(webview2TargetId) && target === webview2TargetId;
+  const selectedAndroid = builtInNative(androidTargetId) && target === androidTargetId;
   const [loadDesktop] = useState(() => createDesktopSource());
   const builtInDesktop = desktopDistributions.filter(item => !exportTargets.some(target => target.id === item.id));
   const selectedDesktop = builtInDesktop.find(item => item.id === target);
@@ -89,23 +193,34 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
   const selectedWK = builtInWK && target===wkwebviewTargetId;
   const [wkShellFile,setWKShellFile]=useState<File>();
   const [loadWKShell]=useState(()=>wkwebviewShell || wkwebviewShellFromURL(new URL('./native/macos-wkwebview/',typeof document==='undefined'?'http://localhost/':document.baseURI).href));
-  const [busy, setBusy] = useState(false);
+  const [task, setTask] = useState<Task | null>(null);
+  const busy = task !== null;
   const [status, setStatus] = useState('');
+  const [progress, setProgress] = useState<{completed: number; total: number} | null>(null);
   const [error, setError] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
   const [preview, setPreview] = useState('');
+  const [previewStale, setPreviewStale] = useState(false);
   const [artifact, setArtifact] = useState<{url:string;filename:string;size:number}>();
   const [presentation, setPresentation] = useState<Presentation>();
   const [icon,setIcon]=useState<SelectedIcon>();
   const [constraints, setConstraints] = useState<PlayerOptionConstraints>({});
   const [checkingRuntime, setCheckingRuntime] = useState(false);
+  const [section, setSection] = useState(0);
   const controller = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
   useEffect(() => { document.documentElement.dataset.theme = theme; savePreference('bp-theme', theme); }, [theme]);
   useEffect(() => { savePreference('bp-language', locale); }, [locale]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   useEffect(() => () => {if (artifact) URL.revokeObjectURL(artifact.url);}, [artifact]);
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (!native) return;
+    const pending = new AbortController();
+    void native.status(pending.signal).then(value => {if (!pending.signal.aborted) setNativeStatus(value || []);});
+    return () => pending.abort();
+  }, [native]);
   useEffect(() => {
     const pending = new AbortController();
     setConstraints({}); setCheckingRuntime(true);
@@ -135,6 +250,18 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
     void describe();
     return () => pending.abort();
   }, [installedRuntime, project]);
+  // The step bar follows whichever section is under the sticky header.
+  useEffect(() => {
+    if (!project || typeof window === 'undefined') return;
+    const ids = ['gp-configure', 'gp-preview', 'gp-export'];
+    const onScroll = () => {
+      let current = 0;
+      ids.forEach((id, index) => {const node = document.getElementById(id); if (node && node.getBoundingClientRect().top < 200) current = index;});
+      setSection(current);
+    };
+    onScroll(); window.addEventListener('scroll', onScroll, {passive: true});
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [project]);
   const engine = () => createPackager({runtimes: [installedRuntime], plugins: [...plugins, ...(authoring?.plugins?.(authoringState) || [])], targets: [...exportTargets, ...(builtInWK?[createWKWebViewTarget({settings:desktopSettings,loadShell:async context=>{
     if(!wkShellFile)return loadWKShell(context);
     if(wkShellFile.size>maximumWKWebViewShellBytes)throw new Error('WKWebView shell ZIP exceeds 64 MiB.');
@@ -145,9 +272,13 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
       fetchBinary: (item, context) => loadDesktop(item, context, desktopFiles[item.id])
     };
     return authoring?.createDesktopTarget ? authoring.createDesktopTarget(targetOptions, authoringState) : createDesktopTarget(targetOptions);
-  })]});
-  const update = <K extends keyof PlayerOptions>(key: K, value: PlayerOptions[K]) => { setOptions(current => ({...current, [key]: value})); setPreview(''); };
+  }), ...(nativeBuild && builtInNative(webview2TargetId) ? [createWebView2Target({desktop: desktopSettings, build: nativeBuild})] : []),
+  ...(nativeBuild && builtInNative(androidTargetId) ? [createAndroidTarget({desktop: desktopSettings, android: androidSettings, build: nativeBuild})] : [])]});
+  /** Any change to what gets packaged invalidates the preview and the last download. */
+  const changed = () => {if (preview) setPreviewStale(true); setArtifact(undefined);};
+  const update = <K extends keyof PlayerOptions>(key: K, value: PlayerOptions[K]) => { setOptions(current => ({...current, [key]: value})); changed(); };
   const showProgress = (event: ProgressEvent) => {
+    setProgress(event.total > 0 ? {completed: event.completed, total: event.total} : null);
     if (event.message === 'convert-audio') {
       setStatus(`${locale === 'zh' ? '正在转换声音' : 'Converting sounds'} · ${event.completed}/${event.total}`);
     } else if (event.message === 'convert-costumes') {
@@ -159,13 +290,21 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
     } else if (event.phase === 'desktop-download') {
       const size = (value:number) => (value / 1048576).toFixed(1);
       setStatus(`${locale === 'zh' ? '下载桌面组件' : 'Downloading desktop runtime'} · ${size(event.completed)}${event.total ? ` / ${size(event.total)}` : ''} MB`);
+    } else if (event.message === 'compile-webview2' || event.message === 'compile-android') {
+      setStatus(event.message === 'compile-webview2' ? (locale === 'zh' ? '正在本机编译 Windows 程序（WebView2）…' : 'Compiling the Windows app (WebView2) on this computer…') : (locale === 'zh' ? '正在本机用 Gradle 编译 APK，首次可能要几分钟…' : 'Compiling the APK with Gradle on this computer; the first build can take minutes…'));
     } else if (event.message === 'compress-desktop' || event.message === 'extract-desktop') {
       setStatus(event.message === 'compress-desktop' ? (locale === 'zh' ? '正在压缩应用…' : 'Compressing application…') : (locale === 'zh' ? '正在解压桌面组件…' : 'Extracting desktop runtime…'));
-    } else setStatus(`${t.progress} · ${event.phase} ${event.completed}/${event.total}`);
+    } else setStatus(`${t.working} · ${event.phase} ${event.completed}/${event.total}`);
   };
-  const importProject = async (source: File | ProjectSource, title?: string, data?: unknown) => {
-    setError(''); setBusy(true); setPreview(''); setWarnings([]); setArtifact(undefined);
+  const begin = (kind: Task) => {
     controller.current?.abort(); const pending = new AbortController(); controller.current = pending;
+    setTask(kind); setError(''); setProgress(null); setStatus(kind === 'import' ? t.reading : `${t.working}…`);
+    return pending;
+  };
+  const finish = (pending: AbortController) => {if (controller.current === pending) {setTask(null); setProgress(null);}};
+  const importProject = async (source: File | ProjectSource, title?: string, data?: unknown) => {
+    const pending = begin('import');
+    setWarnings([]);
     try {
       const nextAuthoringState = authoring?.projectImported ? authoring.projectImported(data, authoringState) : authoringState;
       const inspected = await engine().inspect(source, {signal: pending.signal, onProgress:event=>{
@@ -176,18 +315,18 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
       setProject(inspected); setFilename(source.name);
       setAuthoringState(nextAuthoringState);
       setOptions(projectPlayerOptions(inspected.json, title || source.name.replace(/\.[^.]+$/, '')));
-      setStatus(t.ready); setStep(1);
+      setPreview(''); setPreviewStale(false); setArtifact(undefined);
+      setStatus(t.ready);
     } catch (cause) {
       if (controller.current !== pending) return;
-      if (pending.signal.aborted || (cause as Error).name === 'AbortError') setStatus(locale === 'zh' ? '已取消' : 'Cancelled');
-      else setError(String((cause as Error).message));
-    } finally { if (controller.current === pending) setBusy(false); }
+      if (pending.signal.aborted || (cause as Error).name === 'AbortError') setStatus(t.cancelled);
+      else {setStatus(''); setError(String((cause as Error).message));}
+    } finally { finish(pending); }
   };
   const loadFile = (file: File) => importProject(file);
-  const settingsConstraints = () => ({targets: ['html', 'zip', 'zip-one-asset', ...(builtInWK?[wkwebviewTargetId]:[]), ...builtInDesktop.map(item => item.id), ...exportTargets.map(item => item.id)], player: constraints, legacy: legacySettings});
+  const settingsConstraints = () => ({targets: ['html', 'zip', 'zip-one-asset', ...(builtInWK?[wkwebviewTargetId]:[]), ...builtInDesktop.map(item => item.id), ...(builtInNative(webview2TargetId) ? [webview2TargetId] : []), ...(builtInNative(androidTargetId) ? [androidTargetId] : []), ...exportTargets.map(item => item.id)], player: constraints, legacy: legacySettings});
   const restoreSettings = async (file: File) => {
-    const pending = new AbortController(); controller.current?.abort(); controller.current = pending;
-    setBusy(true); setError('');
+    const pending = begin('settings');
     try {
       if (file.size > maximumSettingsBytes) throw Error(locale === 'zh' ? '设置文件不能超过 6 MiB。' : 'Settings file exceeds 6 MiB.');
       const text = await file.text(); pending.signal.throwIfAborted();
@@ -195,105 +334,379 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
       const {settings} = restored;
       if (controller.current !== pending) return;
       setOptions(settings.player); setDesktopSettings(settings.desktop); setTarget(settings.target);
+      setAndroidSettings(settings.android || {packageName: '', orientation: 'unspecified', fullscreen: true});
       setAudio(settings.audio || {...defaultAudioSettings});
       setLoadingScreen(settings.loadingScreen || structuredClone(defaultLoadingScreen));
       setCostumes(settings.costumes || {...defaultCostumeSettings});
       setVirtualControls(settings.virtualControls || {...defaultVirtualControls});
       setPresentation(settings.presentation); setIcon(settings.icon); setDesktopFiles({});
       setAuthoringState(restored.state);
-      setPreview(''); setArtifact(undefined); setWarnings([]);
-      setStatus(locale === 'zh' ? '已恢复打包设置' : 'Packaging settings restored');
+      changed(); setWarnings([]);
+      setStatus(t.restored);
     } catch (cause) {
       if (controller.current !== pending) return;
-      if (pending.signal.aborted) setStatus(locale === 'zh' ? '已取消' : 'Cancelled');
+      setStatus('');
+      if (pending.signal.aborted) setStatus(t.cancelled);
       else if (locale === 'zh' && (cause as {code?: string}).code === 'UNSUPPORTED_LEGACY_OPTION') {
         const names = (cause as {details?: {options?: string[]}}).details?.options;
         setError(`旧版设置包含尚未支持的选项${names?.length ? '：' + names.join('、') : ''}。当前配置已保留。`);
       }
       else setError(String((cause as Error).message));
-    } finally {if (controller.current === pending) setBusy(false);}
+    } finally {finish(pending);}
   };
   const build = async (forPreview: boolean) => {
     if (!project) return;
-    setError(''); setBusy(true); setWarnings([]);
+    const pending = begin(forPreview ? 'preview' : 'export');
+    setWarnings([]);
     if (!forPreview) setArtifact(undefined);
-    const pending = new AbortController(); controller.current = pending;
     try {
-      if (!forPreview && (selectedDesktop || selectedWK)) validateElectronSettings({...desktopSettings,packageName:desktopSettings.packageName || options.title});
+      if (!forPreview && (selectedDesktop || selectedWK || selectedWebView2 || selectedAndroid)) validateElectronSettings({...desktopSettings,packageName:desktopSettings.packageName || options.title});
+      if (!forPreview && selectedAndroid) validateAndroidSettings(androidSettings);
       const api = engine();
-      const task = {signal: pending.signal, onProgress: (event: ProgressEvent) => {
+      const taskContext = {signal: pending.signal, onProgress: (event: ProgressEvent) => {
         if(controller.current===pending && !pending.signal.aborted)showProgress(event);
       }};
-      const prepared = await api.prepare(project, {...task, resolveAsset: authoring?.resolveAsset, runtime, player: options, presentation, icon: icon?.data, audio, costumes, virtualControls, loadingScreen, loadingBrand});
-      const result = await api.export(prepared, forPreview ? 'html' : target, task);
+      const prepared = await api.prepare(project, {...taskContext, resolveAsset: authoring?.resolveAsset, runtime, player: options, presentation, icon: icon?.data, audio, costumes, virtualControls, loadingScreen, loadingBrand});
+      const result = await api.export(prepared, forPreview ? 'html' : target, taskContext);
       pending.signal.throwIfAborted();
       if(controller.current!==pending)return;
       const url = URL.createObjectURL(new Blob([new Uint8Array(result.data).buffer], {type: result.type}));
       setWarnings(result.warnings);
-      if (forPreview) setPreview(url);
+      if (forPreview) {setPreview(url); setPreviewStale(false);}
       else {
         setArtifact({url,filename:result.filename,size:result.data.length});
         const link = document.createElement('a'); link.href = url; link.download = result.filename; link.click();
       }
       const baked = result.costumeConversion;
       const bakeResult = baked ? (locale === 'zh' ? ` · 造型：已转换 ${baked.converted}，保留 ${baked.retained}` : ` · Costumes: ${baked.converted} baked, ${baked.retained} retained`) : '';
-      setStatus(`${t.success} · ${(result.data.length / 1048576).toFixed(1)} MB${bakeResult}`);
+      setStatus(`${t.success} · ${megabytes(result.data.length)}${bakeResult}`);
     } catch (cause) {
       if(controller.current!==pending)return;
-      if (pending.signal.aborted || (cause as Error).name === 'AbortError') setStatus(locale === 'zh' ? '已取消' : 'Cancelled');
+      if (pending.signal.aborted || (cause as Error).name === 'AbortError') setStatus(t.cancelled);
       else {
-        setStatus(locale === 'zh' ? '生成失败' : 'Export failed');
+        setStatus(t.failed);
         const code = (cause as {code?:string}).code;
-        if (locale === 'zh' && code === 'DESKTOP_DOWNLOAD') setError('桌面组件下载失败。请展开“桌面安装包来源”，选择对应版本和平台的官方 Electron ZIP。');
+        if (locale === 'zh' && code === 'DESKTOP_DOWNLOAD') setError('桌面组件下载失败。请在“桌面安装包来源”里选择对应版本和平台的官方 Electron ZIP。');
         else if (locale === 'zh' && code === 'DESKTOP_INTEGRITY') setError('Electron 安装包校验失败，请检查所选 ZIP 的版本和平台是否匹配。');
         else setError(String((cause as Error).message));
       }
-    } finally { if(controller.current===pending)setBusy(false); }
+    } finally { finish(pending); }
   };
-  const steps = [t.import, t.configure, t.preview, t.export];
-  return <div className="app-shell">
-    <header className="app-header"><a href="#" className="brand"><span className="brand-mark">B</span>{brand}<span className="version">0.1</span></a>
-      <div className="header-actions"><button onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}>{locale === 'zh' ? 'EN' : '中文'}</button><button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={t.theme}>{theme === 'dark' ? '☀' : '☾'}</button></div></header>
-    <main className="workspace"><div className="intro"><p className="eyebrow">CREATE · PACKAGE · PLAY</p><h1>{t.intro}</h1><p>{t.subtitle}</p></div>
-      <nav className="steps" aria-label="Workflow">{steps.map((label, index) => <button key={label} disabled={busy || (index > 0 && !project)} className={step === index ? 'active' : ''} onClick={() => setStep(index)}><span>{index + 1}</span>{label}</button>)}</nav>
-      <div className="work-grid"><section className="panel">
-        <div className="panel-heading"><h2>{steps[step]}</h2><span className="step-count">0{step + 1} / 04</span></div>
-        {step === 0 && <><button className="dropzone" disabled={busy} onClick={() => fileInput.current?.click()} onDragOver={event => event.preventDefault()} onDrop={event => {event.preventDefault(); const file = event.dataTransfer.files[0]; if (file && !busy) void loadFile(file);}}>
-          <span className="drop-icon">↥</span><strong>{t.drop}</strong><span>{t.support}</span><span className="file-tag">.sb3 &nbsp; .sb2 &nbsp; .sb &nbsp; .json</span></button>
-          <input ref={fileInput} type="file" accept=".sb3,.sb2,.sb,.json" aria-label={t.file} hidden onChange={event => {const file = event.target.files?.[0]; if (file) void loadFile(file);}}/>{importPanel}{renderImportPanel?.({locale, disabled: busy, importProject})}<p className="hint">◉ &nbsp;{t.privacy}</p></>}
-        {step === 1 && <fieldset className="form configuration-options" disabled={busy || checkingRuntime}><label>{t.title}<input value={options.title} onChange={event => update('title', event.target.value)}/></label>
-          <ApplicationIconInput locale={locale} disabled={busy} value={icon} onError={setError} onChange={value=>{setIcon(value);setPreview('');setArtifact(undefined);}}/>
-          <div className="field-row">{(['width', 'height', 'framerate'] as const).map(key => <label key={key}>{key === 'framerate' ? t.fps : t[key]}{constraints[key] ? <select disabled={constraints[key]!.length === 1} value={options[key]} onChange={event => update(key, Number(event.target.value))}>{constraints[key]!.map(value => <option key={value} value={value}>{value}</option>)}</select> : <input type="number" min={key === 'framerate' ? 0 : 1} max={key === 'framerate' ? 240 : 4096} value={options[key]} onChange={event => update(key, Number(event.target.value))}/>}</label>)}</div>
-          <p className="hint">{locale === 'zh' ? '导入时自动读取作品保存的舞台尺寸等设置；文件未保存的设置使用默认值，仍可手动调整。' : 'Saved stage dimensions and compiled settings are read on import. Missing settings use defaults; you can adjust them here.'}</p>
-          <label className="check"><input type="checkbox" checked={options.autoplay} onChange={event => update('autoplay', event.target.checked)}/>{t.autoplay}</label>
-          <label>{locale === 'zh' ? '游戏界面组件包（JSON）' : 'Player UI package (JSON)'}<input type="file" accept=".json,application/json" onChange={async event => {
-            const file = event.target.files?.[0]; if (!file) return;
-            try {if (file.size > 65536) throw new Error('UI package exceeds 64 KiB.'); setPresentation(validatePresentation(JSON.parse(await file.text()))); setPreview(''); setError('');}
-            catch (cause) {setError(String((cause as Error).message));}
-            event.target.value = '';
-          }}/></label>
-          {presentation && <div>{presentation.name} <button onClick={() => {setPresentation(undefined); setPreview('');}}>{locale === 'zh' ? '恢复默认界面' : 'Reset appearance'}</button></div>}
-          {renderAppearanceExtras?.(presentation)}
-          <RuntimeOptions locale={locale} value={options} constraints={constraints} onChange={update}/>
-          <AudioOptions locale={locale} value={audio} onChange={value => {setAudio(value); setPreview(''); setArtifact(undefined);}}/>
-          <LoadingScreenOptions locale={locale} value={loadingScreen} onChange={value => {setLoadingScreen(value); setPreview(''); setArtifact(undefined);}}/>
-          <CostumeOptions locale={locale} value={costumes} onChange={value => {setCostumes(value); setPreview(''); setArtifact(undefined);}}/>
-          <VirtualControlOptions locale={locale} value={virtualControls} onChange={value => {setVirtualControls(value); setPreview(''); setArtifact(undefined);}}/>
-          {project && authoring?.renderOptions?.({locale, disabled: busy || checkingRuntime, project, state: authoringState, onChange: value => {
-            setAuthoringState(value); setPreview(''); setArtifact(undefined); setWarnings([]);
-          }})}
-          <SettingsTransfer locale={locale} disabled={busy || checkingRuntime} onImport={file => void restoreSettings(file)} onError={setError}
-            serialize={() => writeAuthoringSettings({player: options, target, desktop: desktopSettings, presentation, icon, virtualControls, loadingScreen, ...(costumes.bake || costumes.scale !== 2 || costumes.preload ? {costumes} : {}), ...(audio.enabled || audio.sampleRate !== 48000 ? {audio} : {})}, authoringState, settingsConstraints(), authoring)}/>
-          <div className="panel-footer"><button className="primary" onClick={() => setStep(2)}>{t.preview} →</button></div></fieldset>}
-        {step === 2 && <><div className="preview-frame">{preview ? <iframe title={t.preview} src={preview} allow="autoplay; fullscreen"/> : <div className="preview-empty"><span>▷</span>{filename}</div>}</div><div className="panel-footer"><button className="primary" disabled={busy || checkingRuntime} onClick={() => void build(true)}>{t.build}</button><button disabled={busy} onClick={() => setStep(3)}>{t.export} →</button></div></>}
-        {step === 3 && <fieldset className="form export-options" disabled={busy}><label>{t.target}<select value={target} onChange={event => {setTarget(event.target.value);}}><option value="html">HTML</option><option value="zip">ZIP</option><option value="zip-one-asset">ZIP · single project asset</option>{builtInDesktop.map(item => <option key={item.id} value={item.id}>{desktopLabel(item)}</option>)}{builtInWK&&<option value={wkwebviewTargetId}>macOS · WKWebView (Universal)</option>}{exportTargets.map(item => <option key={item.id} value={item.id}>{item.id}</option>)}</select></label>
-          {selectedDesktop ? <DesktopOptions locale={locale} distribution={selectedDesktop} settings={desktopSettings} onChange={setDesktopSettings} locals={desktopFiles} onArchiveFile={(id,file) => setDesktopFiles(current => ({...current,[id]:file}))}/> : selectedWK ? <WKWebViewOptions locale={locale} settings={desktopSettings} onChange={setDesktopSettings} local={wkShellFile} onFile={setWKShellFile}/> : <p className="hint">{t.note}</p>}
-          <div className="panel-footer"><button className="primary" disabled={busy || checkingRuntime} onClick={() => void build(false)}>{t.download} ↓</button></div></fieldset>}
-        {busy && <button onClick={() => controller.current?.abort()}>{t.cancel}</button>}
-        {error && <p role="alert" className="error">{error}</p>}{warnings.map(warning => <p className="warning" key={warning}>{warning}</p>)}
-        {artifact && <a className="download-result" href={artifact.url} download={artifact.filename}>{locale === 'zh' ? '下载已生成文件' : 'Download generated file'} · {artifact.filename} · {(artifact.size/1048576).toFixed(1)} MB</a>}
-        <p className="status" role="status">{status}</p>
-      </section><aside className="summary panel"><p className="eyebrow">PROJECT</p><div className="project-symbol">◇</div><h3>{filename || t.empty}</h3>{project && <><div className="runtime-chip">{runtime || '—'}</div><dl><div><dt>{t.scenes}</dt><dd>{project.analysis.scenes}</dd></div><div><dt>{t.assets}</dt><dd>{project.analysis.assets.length}</dd></div><div><dt>{t.extensions}</dt><dd>{project.analysis.extensions.length}</dd></div></dl><p className="hint">{(project.original.length / 1048576).toFixed(2)} MB · {project.format.toUpperCase()}</p></>}<div className="summary-bottom">{t.privacy}</div></aside></div>
-    </main><footer className="page-footer">{brand} <span>Built for your next creation.</span></footer>
+
+  const zh = locale === 'zh';
+  const go = (id: string) => document.getElementById(id)?.scrollIntoView({behavior: 'smooth', block: 'start'});
+  const pickFile = () => {if (!busy) fileInput.current?.click();};
+  const percent = progress ? Math.min(100, Math.round(progress.completed / progress.total * 100)) : null;
+  const sized = (key: 'width' | 'height') => constraints[key];
+  const presetActive = !sized('width') && !sized('height') ? stagePresets.findIndex(([w, h]) => w === options.width && h === options.height) : -1;
+  const setStage = (width: number, height: number) => {setOptions(current => ({...current, width, height})); changed();};
+
+  // Desktop formats grouped by platform; one card per platform with an architecture picker.
+  const platforms = (['win32', 'darwin', 'linux'] as const).map(platform => ({
+    platform, wk: platform === 'darwin' && builtInWK,
+    // Most common build first, so choosing a platform picks it.
+    items: builtInDesktop.filter(item => item.platform === platform).sort((a, b) => archOrder.indexOf(a.architecture) - archOrder.indexOf(b.architecture))
+  })).filter(group => group.items.length || group.wk);
+  const archLabel = (item: ElectronTargetDistribution) => desktopLabel(item).replace(/^[^·]+·\s*/, '');
+  const nativeCard = (id: NativeTargetId) => {
+    const state = nativeState(id);
+    // The service explains in English; show a localized hint and keep its detail as a tooltip.
+    const hint = !state ? t.nativeNoService : id === androidTargetId ? t.androidSetup : t.webview2Setup;
+    return {available: !!state?.available && !!nativeBuild, checking: nativeStatus === null, reason: hint, detail: state?.reason};
+  };
+  const targetLabel = (() => {
+    if (target === 'html') return ['HTML', t.html];
+    if (target === 'zip') return ['ZIP', t.zip];
+    if (target === 'zip-one-asset') return [zh ? 'ZIP · 单资源' : 'ZIP · single asset', t.zipOne];
+    if (selectedWK) return ['macOS · WKWebView', 'Universal (Intel + Apple Silicon)'];
+    if (selectedWebView2) return ['Windows · WebView2', t.webview2];
+    if (selectedAndroid) return ['Android', t.android];
+    if (selectedDesktop) return [platformName[selectedDesktop.platform], `${t.electron} · ${archLabel(selectedDesktop)}`];
+    return [target, ''];
+  })();
+
+  const tabs: [Tab, IconName][] = [['basic', 'info'], ['runtime', 'play'], ['loading', 'loading'], ['media', 'media'], ['controls', 'gamepad'], ['ui', 'layers'],
+    ...(authoring?.renderOptions ? [['extra', 'puzzle'] as [Tab, IconName]] : []), ['presets', 'save']];
+  const extensions = project?.analysis.extensions.length ?? 0;
+  const covers = loadingScreen.placeholders.length;
+  const defaultBrand = brand === 'Gandi Packager';
+
+  return <div className={`gp-app${project ? ' has-project' : ''}`}>
+    <header className="gp-top">
+      <div className="gp-wrap gp-top-row">
+        <a className="gp-brand" href="#" onClick={event => {event.preventDefault(); window.scrollTo({top: 0, behavior: 'smooth'});}}><GandiMark className="gp-mark"/><Brand brand={brand}/></a>
+        <nav className="gp-links">
+          <a href="#gp-why" onClick={event => {event.preventDefault(); go('gp-why');}}>{t.performance}</a>
+          {defaultBrand && <><a href="https://github.com/little-starts/gandi-packager" target="_blank" rel="noreferrer">GitHub</a><a href="https://www.npmjs.com/package/@gandi-packager/core" target="_blank" rel="noreferrer">npm</a></>}
+        </nav>
+        <div className="gp-top-right">
+          <button type="button" className="gp-icon-btn" onClick={() => setLocale(zh ? 'en' : 'zh')}><Icon name="globe"/><span className="gp-hide-sm">{t.language}</span></button>
+          <button type="button" className="gp-icon-btn" aria-label={t.theme} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'}/></button>
+        </div>
+      </div>
+      {project && <nav className="gp-stepbar" aria-label="Workflow"><div className="gp-wrap gp-stepbar-row">
+        <button type="button" className="gp-step is-done" onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}><b>✓</b>{t.upload}</button>
+        {[t.configure, t.preview, t.export].map((label, index) => <span key={label} className="gp-step-wrap"><span className="gp-step-line"/>
+          <button type="button" className={`gp-step${index === section ? ' is-on' : index < section ? ' is-done' : ''}`} aria-current={index === section ? 'step' : undefined}
+            onClick={() => go(['gp-configure', 'gp-preview', 'gp-export'][index])}><b>{index < section ? '✓' : index + 2}</b>{label}</button></span>)}
+        <span className="gp-stepbar-file"><Icon name="check"/><strong title={filename}>{filename}</strong>{megabytes(project.original.length, 2)}</span>
+      </div></nav>}
+    </header>
+
+    {error && <div className="gp-alerts" role="alert"><div className="gp-alert-card"><Icon name="warn"/><p>{error}</p>
+      <button type="button" className="gp-icon-btn" aria-label={t.dismiss} onClick={() => setError('')}>×</button></div></div>}
+
+    <main>
+      <section className="gp-hero">
+        <div className="gp-wrap gp-hero-grid">
+          <div className="gp-hero-copy">
+            <span className="gp-eyebrow"><GandiMark className="gp-mark sm"/>{t.heroBadge}</span>
+            <h1>{t.heroTitle}{zh && <br/>}{!zh && ' '}<em>{t.heroAccent}</em>{t.heroTail}</h1>
+            <p className="gp-lede">{t.heroText}</p>
+            <div className="gp-chips">{t.heroChips.map((chip, index) => <span key={chip} className={`gp-chip c${index}`}>{chip}</span>)}</div>
+            <p className="gp-proof"><i/>{t.heroProof}</p>
+          </div>
+
+          <div className="gp-upload">
+            <input ref={fileInput} type="file" accept=".sb3,.sb2,.sb,.json" aria-label={t.file} hidden onChange={event => {const file = event.target.files?.[0]; event.target.value = ''; if (file) void loadFile(file);}}/>
+            {project && task !== 'import' ? <div className="gp-project">
+              <div className="gp-project-head">
+                <span className="gp-project-ic">{icon ? <ProjectIcon icon={icon}/> : <GandiMark className="gp-mark"/>}</span>
+                <div><strong title={filename}>{filename}</strong><span>{megabytes(project.original.length, 2)} · {project.format.toUpperCase()} · {runtime}</span></div>
+              </div>
+              <dl className="gp-stats">
+                {([[t.scenes, project.analysis.scenes], [t.targets, project.analysis.targets], [t.assets, project.analysis.assets.length], [t.extensions, extensions]] as const)
+                  .map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+              </dl>
+              <div className="gp-project-actions">
+                <button type="button" className="gp-btn-primary" onClick={() => go('gp-configure')}>{t.startSetup}</button>
+                <button type="button" className="gp-btn" disabled={busy} onClick={pickFile}><Icon name="swap"/>{t.replace}</button>
+              </div>
+              {importPanel}{renderImportPanel?.({locale, disabled: busy, importProject})}
+            </div> : <>
+              <button type="button" className={`gp-drop${dragging ? ' is-over' : ''}`} disabled={busy} onClick={pickFile}
+                onDragOver={event => {event.preventDefault(); setDragging(true);}} onDragLeave={() => setDragging(false)}
+                onDrop={event => {event.preventDefault(); setDragging(false); const file = event.dataTransfer.files[0]; if (file && !busy) void loadFile(file);}}>
+                <span className="gp-drop-ic"><Icon name="upload"/></span>
+                {task === 'import' ? <>
+                  <strong>{status || t.reading}</strong>
+                  <span className="gp-track"><i style={{width: percent === null ? undefined : `${percent}%`}} className={percent === null ? 'is-indeterminate' : ''}/></span>
+                </> : <>
+                  <strong>{t.drop}</strong>
+                  <span>{t.support}</span>
+                  <span className="gp-exts">{['.sb3', '.sb2', '.sb', '.json'].map(ext => <span key={ext} className="gp-tag">{ext}</span>)}</span>
+                </>}
+              </button>
+              {task === 'import' && <button type="button" className="gp-btn sm ghost gp-cancel-import" onClick={() => controller.current?.abort()}>{t.cancel}</button>}
+              {importPanel}{renderImportPanel?.({locale, disabled: busy, importProject})}
+              <p className="gp-upload-foot"><Icon name="lock"/>{t.privacy}</p>
+            </>}
+          </div>
+        </div>
+      </section>
+
+      {project && <>
+        <section className="gp-section gp-wrap" id="gp-configure">
+          <div className="gp-sec-head">
+            <div><div className="gp-sec-num">{t.step} 2</div><h2>{t.configure}</h2><p>{checkingRuntime ? t.checking : t.configureText}</p></div>
+            <button type="button" className="gp-btn sm" onClick={() => setTab('presets')}><Icon name="save"/>{t.saveSettings}</button>
+          </div>
+          <div className="gp-card gp-settings">
+            <nav className="gp-tabs" role="tablist" aria-label={t.configure}>
+              {tabs.map(([id, iconName]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`gp-tab${tab === id ? ' is-on' : ''}`} onClick={() => setTab(id)}><Icon name={iconName}/>{t.tabs[id]}</button>)}
+            </nav>
+            <fieldset className="gp-pane configuration-options" disabled={busy || checkingRuntime} role="tabpanel" aria-label={t.tabs[tab]}>
+              {tab === 'basic' && <>
+                <Group title={t.project}>
+                  <Field label={t.title} hint={t.titleHint}><input className="gp-field wide" aria-label={t.title} value={options.title} onChange={event => update('title', event.target.value)}/></Field>
+                  <ApplicationIconInput locale={locale} disabled={busy} value={icon} onError={setError} onChange={value=>{setIcon(value);changed();}}/>
+                </Group>
+                <Group title={t.stage}>
+                  {!sized('width') && !sized('height') && <div className="gp-opts gp-opts-4" role="radiogroup" aria-label={t.size}>
+                    {stagePresets.map(([w, h, name], index) => <button key={name} type="button" role="radio" aria-checked={presetActive === index} className={`gp-opt${presetActive === index ? ' is-on' : ''}`} onClick={() => setStage(w, h)}>
+                      <b>{zh ? name.replace('HD', '高清') : name}</b><span>{w} × {h}</span></button>)}
+                    <button type="button" role="radio" aria-checked={presetActive < 0} className={`gp-opt${presetActive < 0 ? ' is-on' : ''}`} onClick={() => document.getElementById('gp-stage-width')?.focus()}>
+                      <b>{t.custom}</b><span>{presetActive < 0 ? `${options.width} × ${options.height}` : t.customHint}</span></button>
+                  </div>}
+                  <Field label={t.size}>
+                    {(['width', 'height'] as const).map((key, index) => <span key={key} className="gp-pair">{index > 0 && <span className="gp-unit">×</span>}
+                      {sized(key) ? <select className="gp-field" aria-label={t[key]} disabled={sized(key)!.length === 1} value={options[key]} onChange={event => update(key, Number(event.target.value))}>{sized(key)!.map(value => <option key={value} value={value}>{value}</option>)}</select>
+                        : <input id={key === 'width' ? 'gp-stage-width' : undefined} className="gp-field num" type="number" min={1} max={4096} aria-label={t[key]} value={options[key]} onChange={event => update(key, Number(event.target.value))}/>}
+                    </span>)}
+                    <span className="gp-unit">{t.pixels}</span>
+                  </Field>
+                  <Field label={t.fps} hint={t.fpsHint}>
+                    {constraints.framerate ? <select className="gp-field" aria-label={t.fps} disabled={constraints.framerate.length === 1} value={options.framerate} onChange={event => update('framerate', Number(event.target.value))}>{constraints.framerate.map(value => <option key={value} value={value}>{value}</option>)}</select>
+                      : <input className="gp-field num" type="number" min={0} max={240} aria-label={t.fps} value={options.framerate} onChange={event => update('framerate', Number(event.target.value))}/>}
+                    <span className="gp-unit">FPS</span>
+                  </Field>
+                  <Toggle label={t.autoplay} hint={t.autoplayHint} checked={options.autoplay} onChange={value => update('autoplay', value)}/>
+                </Group>
+              </>}
+              {tab === 'runtime' && <RuntimeOptions locale={locale} value={options} constraints={constraints} onChange={update}/>}
+              {tab === 'loading' && <LoadingScreenOptions locale={locale} value={loadingScreen} onChange={value => {setLoadingScreen(value); changed();}}/>}
+              {tab === 'media' && <>
+                <AudioOptions locale={locale} value={audio} onChange={value => {setAudio(value); changed();}}/>
+                <CostumeOptions locale={locale} value={costumes} onChange={value => {setCostumes(value); changed();}}/>
+              </>}
+              {tab === 'controls' && <VirtualControlOptions locale={locale} value={virtualControls} onChange={value => {setVirtualControls(value); changed();}}/>}
+              {tab === 'ui' && <>
+                <Group title={zh ? '游戏界面' : 'Player interface'}>
+                  <Field label={t.uiPackage} hint={t.uiPackageHint}>
+                    <span className="gp-tag">{presentation ? presentation.name : t.defaultUI}</span>
+                    {presentation && <button type="button" className="gp-btn sm ghost" onClick={() => {setPresentation(undefined); changed();}}>{t.resetUI}</button>}
+                    <FileButton accept=".json,application/json" onFiles={async ([file]) => {
+                      try {if (file.size > 65536) throw new Error('UI package exceeds 64 KiB.'); setPresentation(validatePresentation(JSON.parse(await file.text()))); changed(); setError('');}
+                      catch (cause) {setError(String((cause as Error).message));}
+                    }}>{t.chooseFile}</FileButton>
+                  </Field>
+                </Group>
+                {renderAppearanceExtras?.(presentation)}
+              </>}
+              {tab === 'extra' && authoring?.renderOptions?.({locale, disabled: busy || checkingRuntime, project, state: authoringState, onChange: value => {
+                setAuthoringState(value); changed(); setWarnings([]);
+              }})}
+              {tab === 'presets' && <SettingsTransfer locale={locale} disabled={busy || checkingRuntime} onImport={file => void restoreSettings(file)} onError={setError}
+                serialize={() => writeAuthoringSettings({player: options, target, desktop: desktopSettings, ...(androidSettings.packageName || androidSettings.orientation !== 'unspecified' || androidSettings.fullscreen === false ? {android: androidSettings} : {}), presentation, icon, virtualControls, loadingScreen, ...(costumes.bake || costumes.scale !== 2 || costumes.preload ? {costumes} : {}), ...(audio.enabled || audio.sampleRate !== 48000 ? {audio} : {})}, authoringState, settingsConstraints(), authoring)}/>}
+              {task === 'settings' || (status === t.restored && !busy) ? <p className="gp-status" role="status">{status}</p> : null}
+            </fieldset>
+          </div>
+        </section>
+
+        <section className="gp-section gp-wrap" id="gp-preview">
+          <div className="gp-sec-head"><div><div className="gp-sec-num">{t.step} 3</div><h2>{t.preview}</h2><p>{t.previewText}</p></div></div>
+          <div className="gp-preview">
+            <div className="gp-card gp-stage-card">
+              <div className="gp-stage-bar">
+                <span className="gp-stage-meta">{options.width} × {options.height} · {preview ? (previewStale ? t.stale : t.fresh) : t.notBuilt}</span>
+                {preview && <button type="button" className="gp-btn sm" disabled={busy || checkingRuntime} onClick={() => void build(true)}><Icon name="refresh"/>{t.rebuild}</button>}
+              </div>
+              <div className="gp-stage" style={{aspectRatio: `${options.width || 4} / ${options.height || 3}`}}>
+                {preview && <iframe title={t.preview} src={preview} allow="autoplay; fullscreen"/>}
+                {(!preview || task === 'preview') && <div className="gp-veil">
+                  {task === 'preview' ? <>
+                    <p>{status}</p>
+                    <span className="gp-track"><i style={{width: percent === null ? undefined : `${percent}%`}} className={percent === null ? 'is-indeterminate' : ''}/></span>
+                    <button type="button" className="gp-btn sm" onClick={() => controller.current?.abort()}>{t.cancel}</button>
+                  </> : <>
+                    <p>{t.notBuilt}</p>
+                    <button type="button" className="gp-btn tint" disabled={busy || checkingRuntime} onClick={() => void build(true)}><Icon name="play"/>{t.build}</button>
+                  </>}
+                </div>}
+              </div>
+            </div>
+            <div className="gp-card gp-phone">
+              <h3>{t.onPhone}</h3>
+              <div className="gp-phone-frame"><img src={androidStageImage} alt={t.phoneText}/></div>
+              <p>{t.phoneText}</p>
+              <div className="gp-checks">
+                <div className="gp-check ok"><Icon name="check"/><div>{t.offline}<small>{extensions ? t.extensionsBundled(extensions) : t.noExtensions}</small></div></div>
+                <div className={`gp-check ${covers ? 'ok' : 'warn'}`}><Icon name={covers ? 'check' : 'warn'}/><div>{covers ? t.coversSet(covers) : t.noCovers}{!covers && <small>{t.noCoversHint}</small>}</div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="gp-section gp-wrap" id="gp-export">
+          <div className="gp-sec-head"><div><div className="gp-sec-num">{t.step} 4</div><h2>{t.export}</h2><p>{t.exportText}</p></div></div>
+          <fieldset className="gp-fieldset export-options" disabled={busy}>
+            <h3 className="gp-group-title">{t.web}</h3>
+            <div className="gp-fmts" role="radiogroup" aria-label={t.web}>
+              <FormatCard active={target === 'html'} icon="html" title="HTML" tag={t.recommended} detail={t.html} onSelect={() => setTarget('html')}/>
+              <FormatCard active={target === 'zip'} icon="zip" title="ZIP" detail={t.zip} onSelect={() => setTarget('zip')}/>
+              <FormatCard active={target === 'zip-one-asset'} icon="zip" title={zh ? 'ZIP · 单资源' : 'ZIP · single asset'} detail={t.zipOne} onSelect={() => setTarget('zip-one-asset')}/>
+            </div>
+            {(platforms.length > 0 || builtInNative(webview2TargetId)) && <>
+              <h3 className="gp-group-title">{t.desktop}</h3>
+              <div className="gp-fmts gp-fmts-2" role="radiogroup" aria-label={t.desktop}>
+                {platforms.map(({platform, items, wk}) => {
+                  const ids = [...items.map(item => item.id), ...(wk ? [wkwebviewTargetId] : [])];
+                  const active = ids.includes(target);
+                  const value = active ? target : ids[0];
+                  const card = <FormatCard key={platform} active={active} icon={platformIcon[platform]} title={platform === 'win32' ? 'Windows · Electron' : platformName[platform]}
+                    tag={active && target === wkwebviewTargetId ? t.smaller : undefined}
+                    detail={platform === 'darwin' && wk ? t.macDesc : platform === 'win32' ? t.winElectron : t.electron} onSelect={() => setTarget(value)}>
+                    {ids.length > 1 && <select className="gp-field gp-arch" aria-label={`${platformName[platform]} ${t.architecture}`} value={value} onChange={event => setTarget(event.target.value)}>
+                      {items.map(item => <option key={item.id} value={item.id}>{archLabel(item)}</option>)}
+                      {wk && <option value={wkwebviewTargetId}>WKWebView · Universal</option>}
+                    </select>}
+                  </FormatCard>;
+                  // WebView2 sits right after Electron so the two Windows choices read side by side.
+                  if (platform !== 'win32' || !builtInNative(webview2TargetId)) return card;
+                  const native = nativeCard(webview2TargetId);
+                  return [card, <FormatCard key="webview2" active={target === webview2TargetId} disabled={!native.available} icon="windows" title="Windows · WebView2"
+                    tag={t.singleExe} detail={native.available ? t.webview2 : native.checking ? t.nativeChecking : t.nativeUnavailable} note={!native.available && !native.checking ? native.reason : undefined} noteTitle={native.detail}
+                    onSelect={() => setTarget(webview2TargetId)}/>];
+                })}
+              </div>
+            </>}
+            {builtInNative(androidTargetId) && (() => {
+              const native = nativeCard(androidTargetId);
+              return <>
+                <h3 className="gp-group-title">{t.mobile}</h3>
+                <div className="gp-fmts" role="radiogroup" aria-label={t.mobile}>
+                  <FormatCard active={target === androidTargetId} disabled={!native.available} icon="android" title="Android" tag="APK"
+                    detail={native.available ? t.android : native.checking ? t.nativeChecking : t.nativeUnavailable} note={!native.available && !native.checking ? native.reason : undefined} noteTitle={native.detail}
+                    onSelect={() => setTarget(androidTargetId)}/>
+                </div>
+              </>;
+            })()}
+            {exportTargets.length > 0 && <>
+              <h3 className="gp-group-title">{t.other}</h3>
+              <div className="gp-fmts" role="radiogroup" aria-label={t.other}>
+                {exportTargets.map(item => <FormatCard key={item.id} active={target === item.id} icon="box" title={item.id} detail={item.id} onSelect={() => setTarget(item.id)}/>)}
+              </div>
+            </>}
+            {(selectedDesktop || selectedWK || selectedWebView2 || selectedAndroid) && <div className="gp-card gp-desk-opts">
+              {selectedDesktop ? <DesktopOptions locale={locale} distribution={selectedDesktop} settings={desktopSettings} onChange={value => {setDesktopSettings(value); setArtifact(undefined);}} locals={desktopFiles} onArchiveFile={(id,file) => setDesktopFiles(current => ({...current,[id]:file}))}/>
+                : selectedWK ? <WKWebViewOptions locale={locale} settings={desktopSettings} onChange={value => {setDesktopSettings(value); setArtifact(undefined);}} local={wkShellFile} onFile={setWKShellFile}/>
+                : selectedWebView2 ? <div className="desktop-options">
+                  <p className="gp-note">{t.webview2Note}</p>
+                  <DesktopWindowOptions locale={locale} settings={desktopSettings} onChange={value => {setDesktopSettings(value); setArtifact(undefined);}}/>
+                </div>
+                : <AndroidOptions locale={locale} settings={androidSettings} onChange={value => {setAndroidSettings(value); setArtifact(undefined);}} desktop={desktopSettings} onDesktopChange={value => {setDesktopSettings(value); setArtifact(undefined);}}/>}
+            </div>}
+          </fieldset>
+
+          <div className={`gp-export-bar${task === 'export' ? ' is-busy' : ''}`}>
+            {task === 'export' ? <div className="gp-progress" role="status">
+              <div className="gp-progress-top"><b>{status}</b>{percent !== null && <span>{percent}%</span>}</div>
+              <span className="gp-track"><i style={{width: percent === null ? undefined : `${percent}%`}} className={percent === null ? 'is-indeterminate' : ''}/></span>
+            </div> : <div className="gp-sum"><b>{targetLabel[0]}</b><span>{targetLabel[1]}</span></div>}
+            {task === 'export' && <button type="button" className="gp-btn" onClick={() => controller.current?.abort()}>{t.cancel}</button>}
+            <button type="button" className="gp-btn-primary lg" disabled={busy || checkingRuntime} onClick={() => void build(false)}><Icon name="download"/>{t.download}</button>
+          </div>
+          {artifact && !busy && <div className="gp-done"><Icon name="check"/><div><b>{artifact.filename}</b><small>{status}</small></div>
+            <a href={artifact.url} download={artifact.filename}>{t.downloadAgain}</a></div>}
+          {!artifact && !busy && (status === t.cancelled || status === t.failed) && <p className="gp-status" role="status">{status}</p>}
+          {warnings.length > 0 && <ul className="gp-warnings">{warnings.map(warning => <li key={warning}><Icon name="warn"/>{warning}</li>)}</ul>}
+        </section>
+      </>}
+
+      <section className="gp-why gp-wrap" id="gp-why">
+        <div className="gp-why-grid">
+          <div>
+            <div className="gp-sec-num">{t.whyLabel}</div>
+            <h2>{t.whyTitle}</h2>
+            <p>{t.whyText}</p>
+            <dl className="gp-facts">{t.facts.map(([value, label]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          </div>
+          <img className="gp-bench" src={benchmarkImage} alt={t.benchAlt}/>
+        </div>
+      </section>
+    </main>
+    <footer className="gp-footer"><div className="gp-wrap gp-footer-row">
+      <span>{brand}</span><span>{t.footer}</span>
+    </div></footer>
   </div>;
 }
+
+function ProjectIcon({icon}: {icon: SelectedIcon}) {
+  const [url, setURL] = useState('');
+  useEffect(() => {
+    const next = URL.createObjectURL(new Blob([new Uint8Array(icon.data).buffer], {type: icon.mediaType}));
+    setURL(next); return () => URL.revokeObjectURL(next);
+  }, [icon]);
+  return url ? <img src={url} alt=""/> : null;
+}
+
