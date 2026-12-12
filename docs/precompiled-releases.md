@@ -10,6 +10,11 @@
 - 编译在隔离的沙箱里执行：浏览器里是不透明 iframe，Node 里是一个新的、隐藏的 Electron 进程。作品代码只在这个沙箱里加载，不在调用方的 Node 进程里运行。
 - 编译产物绑定编译时那份运行时（`vmRevision` 必须一致），运行时升级后需要从原始作品重新编译。已预编译的作品不能再次预编译。
 
+## 信任与分发
+
+- **已编译作品默认被拒绝。** 导入的 `.sb3` 如果自带 `gandiCompiledProgram`，`prepare` 会抛出 `UNTRUSTED_COMPILED_PROGRAM`。回执摘要由该文件自己的内容算出，只能证明内容一致，不能证明来源；它带着会被直接执行的 JavaScript。只有宿主明确知道来源可信时（例如自己此前的输出），才传 `trustCompiledProgram: true`。打包界面不提供这个开关。
+- **运行时产物的分发许可尚未完成。** `runtime.lock.json` 的 `licenseReview` 仍是“仅本地验证”：第三方代码与素材的归属，以及 MPL 覆盖源码的对应交付都没有补齐。`runtime.js` 和 `compiler-tool.js` 都含经过构建变换的 VM 代码。在补齐之前，不要把 `public/runtimes` 里的生成物作为分发物发布；本仓库不提交它们。
+
 ## 浏览器
 
 ```ts

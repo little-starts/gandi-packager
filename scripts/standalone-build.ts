@@ -14,7 +14,7 @@ const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 const publicRuntimeDirectory = path.join(root, 'public/runtimes/gandi3');
-const publicRuntimeFiles = new Set(['runtime.js', 'runtime.css', 'costume-tool.js',
+const publicRuntimeFiles = new Set(['runtime.js', 'runtime.css', 'costume-tool.js', 'compiler-tool.js', 'compiler-tool.css',
   'gandi-lighting.js', 'gandi-particles.js', 'gandi-physics.js']);
 
 export function readStandaloneRuntime(directory: string, requirePublicRuntime = false) {
@@ -25,7 +25,7 @@ export function readStandaloneRuntime(directory: string, requirePublicRuntime = 
   }
   if (requirePublicRuntime && (manifest.entry !== 'runtime.js' || manifest.files.length !== publicRuntimeFiles.size ||
       manifest.files.some(file => !publicRuntimeFiles.has(file.path)) || manifest.tools?.costumes !== 'costume-tool.js' ||
-      Object.keys(manifest.tools).length !== 1)) {
+      manifest.tools.compiler !== 'compiler-tool.js' || Object.keys(manifest.tools).length !== 2)) {
     throw new Error('Unexpected standalone runtime files or tools. Build the public runtime in a clean checkout.');
   }
   const files: Record<string, Uint8Array> = Object.create(null);

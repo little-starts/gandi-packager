@@ -50,20 +50,28 @@ it('bounds malformed and non-JSON canonical inputs',()=>{
 it('binds every web export to the imported program and its baked compiler options',async()=>{
   const {json,runtime,packager} = await fixture(), input = await inspect(encode(json));
   expect(input.analysis.targets).toBe(1);
-  const prepared = await packager.prepare(input);
+  const trusted = {trustCompiledProgram:true};
+  const prepared = await packager.prepare(input,trusted);
   expect(prepared.compiledProgram).toEqual(await compiledProgramReceipt(json,runtime.manifest));
   expect(prepared.options).toMatchObject({compiler:true,warpTimer:true});
   const html = new TextDecoder().decode((await packager.export(prepared,'html')).data);
   expect(html).toContain(prepared.compiledProgram!.digest);
   expect(input.json).toEqual(json);
-  await expect(packager.prepare(input,{player:{compiler:false}})).rejects.toMatchObject({code:'COMPILED_OPTIONS_MISMATCH'});
-  await expect(packager.prepare(input,{player:{warpTimer:false}})).rejects.toMatchObject({code:'COMPILED_OPTIONS_MISMATCH'});
+  await expect(packager.prepare(input,{...trusted,player:{compiler:false}})).rejects.toMatchObject({code:'COMPILED_OPTIONS_MISMATCH'});
+  await expect(packager.prepare(input,{...trusted,player:{warpTimer:false}})).rejects.toMatchObject({code:'COMPILED_OPTIONS_MISMATCH'});
+});
+it('refuses an imported compiled program unless the host opts in',async()=>{
+  const {json,packager} = await fixture(), input = await inspect(encode(json));
+  await expect(packager.prepare(input)).rejects.toMatchObject({code:'UNTRUSTED_COMPILED_PROGRAM'});
+  await expect(packager.prepare(input,{trustCompiledProgram:false})).rejects.toMatchObject({code:'UNTRUSTED_COMPILED_PROGRAM'});
+  await expect(packager.prepare(input,{trustCompiledProgram:'yes' as any})).rejects.toMatchObject({code:'INVALID_OPTION'});
+  await expect(packager.prepare(input,{trustCompiledProgram:true})).resolves.toHaveProperty('compiledProgram');
 });
 it('refuses a forged manifest revision even when the program copies it',async()=>{
   const {json,runtime,packager} = await fixture();
   runtime.manifest.compiledRelease!.vmRevision='sha256:'+'0'.repeat(64);
   json.gandiCompiledProgram.vmRevision=runtime.manifest.compiledRelease!.vmRevision;
-  await expect(packager.prepare(await inspect(encode(json)))).rejects.toMatchObject({code:'RUNTIME_MANIFEST'});
+  await expect(packager.prepare(await inspect(encode(json)),{trustCompiledProgram:true})).rejects.toMatchObject({code:'RUNTIME_MANIFEST'});
 });
 it('accepts the Gandi entry-scene stub alongside root targets',async()=>{
   const {json,runtime}=await fixture();json.scenes=[{id:'entry',name:'Entry'}];
@@ -81,10 +89,11 @@ it('preserves vendor metadata without restoring original target or legacy block 
 });
 it('rejects precompilation against an old runtime and refuses to recompile a release',async()=>{
   const {json,runtime,packager}=await fixture();
-  await expect(packager.prepare(await inspect(encode(json)),{precompile:true})).rejects.toMatchObject({code:'RUNTIME_CAPABILITY'});
+  await expect(packager.prepare(await inspect(encode(json)),{precompile:true})).rejects.toMatchObject({code:'UNTRUSTED_COMPILED_PROGRAM'});
+  await expect(packager.prepare(await inspect(encode(json)),{precompile:true,trustCompiledProgram:true})).rejects.toMatchObject({code:'RUNTIME_CAPABILITY'});
   runtime.manifest.tools={compiler:'compiler.js'};
   const data=encode('authored compiler'),file={path:'compiler.js',data};runtime.files.push(file);runtime.manifest.files.push({path:file.path,sha256:await sha256(data)});
-  await expect(packager.prepare(await inspect(encode(json)),{precompile:true})).rejects.toMatchObject({code:'ALREADY_COMPILED'});
+  await expect(packager.prepare(await inspect(encode(json)),{precompile:true,trustCompiledProgram:true})).rejects.toMatchObject({code:'ALREADY_COMPILED'});
 });
 it('rejects conflicting or malformed precompile requests before loading any runtime',async()=>{
   const {json,runtime}=await fixture();delete json.gandiCompiledProgram;

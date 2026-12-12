@@ -53,12 +53,12 @@ describe('standalone tool data boundary', () => {
   });
   it('does not embed an unexpected tool from the default public runtime', async () => {
     const {directory,manifest} = await fixture();
-    manifest.files = ['runtime.js','runtime.css','costume-tool.js','gandi-lighting.js','gandi-particles.js','gandi-physics.js']
+    manifest.files = ['runtime.js','runtime.css','costume-tool.js','compiler-tool.js','compiler-tool.css','gandi-lighting.js','gandi-particles.js','gandi-physics.js']
       .map(file => ({path: file, sha256: manifest.files[0].sha256}));
     for (const {path: file} of manifest.files) writeFileSync(path.join(directory,file),data);
-    manifest.tools = {costumes:'costume-tool.js'};
+    manifest.tools = {costumes:'costume-tool.js',compiler:'compiler-tool.js'};
     writeFileSync(path.join(directory,'manifest.json'),JSON.stringify(manifest));
-    expect(Object.keys(unzipSync(readStandaloneRuntime(directory,true).archive))).toHaveLength(6);
+    expect(Object.keys(unzipSync(readStandaloneRuntime(directory,true).archive))).toHaveLength(8);
     manifest.files.push({path:'unexpected.js',sha256:manifest.files[0].sha256});
     writeFileSync(path.join(directory,'unexpected.js'),data);
     writeFileSync(path.join(directory,'manifest.json'),JSON.stringify(manifest));

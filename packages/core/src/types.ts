@@ -152,6 +152,12 @@ export interface PrepareOptions extends TaskContext {
   inject?: SiteInjection;
   /** Compile without running block scripts and omit block graphs in the release. */
   precompile?: boolean;
+  /**
+   * Allow a project that already carries a compiled program. Its digest is computed from the
+   * file itself, so it proves integrity, not origin: such a project runs JavaScript it brings.
+   * Set this only for projects whose source the host trusts (for example its own earlier output).
+   */
+  trustCompiledProgram?: boolean;
   loadingScreen?: import('./loading-screen').LoadingScreenSettings;
   loadingBrand?: import('./loading-screen').LoadingBrand;
   costumes?: import('./costume-settings').CostumeSettings;

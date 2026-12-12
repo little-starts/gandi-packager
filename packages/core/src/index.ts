@@ -82,6 +82,11 @@ export function createPackager(configuration: PackagerConfiguration) {
       checkAbort(options.signal);
       const runtimeId = options.runtime || (runtimes.size === 1 ? configuration.runtimes[0].id : input.analysis.runtime);
       if (!runtimeId) throw new PackagerError('RUNTIME_REQUIRED', 'Select the runtime for this project.');
+      if (options.trustCompiledProgram !== undefined && typeof options.trustCompiledProgram !== 'boolean') throw new PackagerError('INVALID_OPTION', 'trustCompiledProgram must be a boolean.');
+      // The receipt digest is derived from the imported file, so it cannot vouch for where that file came from.
+      if (input.json && Object.hasOwn(input.json, 'gandiCompiledProgram') && options.trustCompiledProgram !== true) {
+        throw new PackagerError('UNTRUSTED_COMPILED_PROGRAM', 'This project already contains compiled JavaScript that would run as-is. Use the original project, or have the host opt in with trustCompiledProgram only for projects it trusts.');
+      }
       if (input.analysis.runtime === 'gandi3' && runtimeId !== 'gandi3') throw new PackagerError('RUNTIME_MISMATCH', 'This project requires the Gandi 3 runtime.');
       const adapter = runtimes.get(runtimeId);
       if (!adapter) throw new PackagerError('RUNTIME_UNAVAILABLE', `Runtime is not installed: ${runtimeId}`);
