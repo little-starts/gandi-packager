@@ -1,6 +1,6 @@
 {
   "name": "@gandi-packager/gandi-runtime",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Gandi 3 VM/render/GUI runtime adapter and reproducible GitHub-backed runtime builder for @gandi-packager.",
   "keywords": [
     "scratch",

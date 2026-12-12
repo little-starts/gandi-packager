@@ -1,6 +1,6 @@
 {
   "name": "@gandi-packager/ui",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Shared React configuration UI for @gandi-packager.",
   "keywords": [
     "scratch",

@@ -1,6 +1,6 @@
 {
   "name": "@gandi-packager/core",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Independent Scratch / Gandi 3 project packager core for HTML, ZIP, Electron, WKWebView, and Windows WebView2 targets.",
   "keywords": [
     "scratch",
