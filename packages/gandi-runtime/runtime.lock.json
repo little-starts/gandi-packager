@@ -71,5 +71,8 @@
       "component": "Gandi lighting, particles and physics (MIT; third-party code has separate licenses)",
       "path": "packages/fx/LICENSE"
     }
-  ]
+  ],
+  "compiledRelease": {
+    "abi": "gandi-compiled-program-3"
+  }
 }

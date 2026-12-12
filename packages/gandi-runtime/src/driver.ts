@@ -10,6 +10,8 @@ import {observeVirtualControls} from './virtual-controls';
 import {preloadCostumes, type CostumePreloadReport} from './costume-preload';
 import {installEngineBundles,type EngineResources} from './engine-bundles';
 import {installProjectExtensions} from './project-extensions';
+import {observeCompilerLoad} from './compiler-load';
+import {installCompilerArchive} from './compiler-archive';
 
 export interface GandiIntegrationContext {
   vm: any;
@@ -24,7 +26,11 @@ export interface GandiIntegration {
   dispose?(): void;
 }
 export interface GandiDriverOptions {
-  /** Collected package bytes for engine bundles. */
+  /** Trusted authoring tool: never start the scheduler or accept game input. */
+  compileOnly?: boolean;
+  /** Current unresolved authoring waits, separate from asynchronous exceptions. */
+  compilerWaiting?(message:string):void;
+  /** Collected package bytes for engine bundles and the opaque authoring compiler. */
   engineResources?: EngineResources;
   /** Optional driver lifecycle hook; never selected or evaluated from project data. */
   setup?(context: GandiIntegrationContext): GandiIntegration;
@@ -60,8 +66,22 @@ export function createDriver(dependencies: Dependencies, hooks: GandiDriverOptio
   return {id: 'gandi3', create(canvas, overlays, configuration) {
     const options=validatePlayerOptions(configuration.player);
     const vm=dependencies.vm();
-    // This is a one-way VM setting and must precede attachStorage.
-    if (options.packagedRuntime) {
+    if(hooks.compileOnly)vm.runtime.packagerCompileOnly=true;
+    if (hooks.compileOnly && configuration.compiledProgram) throw new Error('A compiled release cannot be compiled again.');
+    const compiled = configuration.runtime.compiledRelease;
+    if (compiled) {
+      if (typeof vm.inspectCompiledRelease !== 'function' || typeof vm.trustCompiledProgramDigest !== 'function' || typeof vm.exportCompiledProgram !== 'function') throw new Error('Runtime does not implement its declared compiled-release API.');
+      vm.runtime.vmRevision = compiled.vmRevision;
+      vm.setIsPlayerOnly(!hooks.compileOnly);
+    }
+    if (configuration.compiledProgram) {
+      const receipt = configuration.compiledProgram;
+      if (!compiled || receipt.abi !== compiled.abi || receipt.vmRevision !== compiled.vmRevision || !/^[a-f0-9]{64}$/.test(receipt.digest)) throw new Error('Compiled program does not match this runtime.');
+      vm.trustCompiledProgramDigest(receipt.digest);
+    }
+    // This is a one-way VM setting and must precede attachStorage. Authoring
+    // needs the original assets for serializeAssets, regardless of play options.
+    if (options.packagedRuntime && !hooks.compileOnly) {
       if (typeof vm.convertToPackagedRuntime !== 'function') throw new Error('Runtime does not implement packaged media retention.');
       vm.convertToPackagedRuntime();
     }
@@ -109,8 +129,10 @@ export function createDriver(dependencies: Dependencies, hooks: GandiDriverOptio
       projectExtensions=installProjectExtensions(vm,hooks.engineResources);
       // Outermost resolution prevents application catalogs from consuming built-in IDs.
       engines=installEngineBundles(vm,hooks.engineResources);
-      projectExtensions.prefetch();
-      vm.start();
+      if (!hooks.compileOnly) {
+        projectExtensions.prefetch();
+        vm.start();
+      }
     } catch(error) {
       try{engines?.dispose();projectExtensions?.dispose();integration?.dispose?.();}finally{
         clearRunObservers();clearTilemap();clearBridge();localHost.dispose();vm.stopAll();stageUI.dispose();vm.runtime.dispose();renderer.dispose?.();void audio.audioContext?.close();
@@ -169,38 +191,65 @@ export function createDriver(dependencies: Dependencies, hooks: GandiDriverOptio
           }
         }:undefined;
         if(observeExtensionLoad)manager.loadExtensionURL=observeExtensionLoad;
+        const compilerLoad=hooks.compileOnly?observeCompilerLoad(vm,{
+          progress:message=>progress?.(message),waiting:message=>hooks.compilerWaiting?.(message)
+        }):undefined;
+        let compilerArchive:ReturnType<typeof installCompilerArchive>|undefined;
         try {
+          if(hooks.compileOnly)compilerArchive=installCompilerArchive(vm,bytes);
           await vm.loadProject(bytes,undefined,{
             beforeCommitReceipt(){if(!disposed){
+              // Apply here so listeners start and compile threads with exported options.
               applyPlayerOptions(vm,renderer,options,viewport);
-              if(preloading)vm.setPaused(true);
+              if(preloading || hooks.compileOnly)vm.setPaused(true);
             }}
           });
           if(disposed)return;
           applyPlayerOptions(vm,renderer,options,viewport);
           engines?.assertLoaded();
+          compilerLoad?.assertLoaded();
+          if (hooks.compileOnly) for (const scene of vm.runtime.scenes.scenes.slice()) {
+            // Dormant targets must be compiled too. Loading assets does not switch
+            // the foreground scene or fire hats; the scheduler remains stopped.
+            if (scene.state === 'unloaded' || scene.state === 'loading') {
+              if (!await vm.runtime.scenes.loadScene(scene.id)) throw new Error('Could not load a scene for precompilation.');
+              if (disposed) return;
+            }
+          }
           await integration?.afterLoad?.();
           engines?.assertLoaded();
+          compilerLoad?.assertLoaded();
           if(!disposed && preloading)debug.costumePreload=await preloadCostumes(vm,renderer,{signal:loading.signal,progress});
           if(!disposed)vm.runtime.requestRedraw();
           loaded=true;
           ready=true;
         } finally {
           if(observeExtensionLoad && manager.loadExtensionURL===observeExtensionLoad)manager.loadExtensionURL=wrappedLoadExtension;
+          compilerArchive?.dispose();
+          compilerLoad?.dispose();
           vm.off?.('LOAD_ASSETS_PROGRESS',loadAssetsProgress);
           vm.off?.('ASSET_PROGRESS',assetProgress);
           if(preloading && !disposed && loaded)vm.setPaused(paused);
           preloading=false;
         }
       },
-      start(){if(preloading)return;void audio.audioContext?.resume();vm.greenFlag();if(ready)ran=true;},
+      compileProject(){
+        if (!hooks.compileOnly || !ready || disposed || !compiled || typeof vm.toCompiledJSON !== 'function') throw new Error('The authoring compiler is not ready.');
+        const json=vm.toCompiledJSON({warpTimer:options.warpTimer});
+        // Legacy inputs can generate normalized media that did not exist in the
+        // source archive (SB2 text layers, converted images and sounds).
+        const files=vm.serializeAssets().map((file:any)=>({path:file.fileName,data:file.fileContent}));
+        return {json,files};
+      },
+      start(){if(preloading || hooks.compileOnly)return;void audio.audioContext?.resume();vm.greenFlag();if(ready)ran=true;},
       stop(){vm.stopAll();},
       pause(value){
+        if(hooks.compileOnly)return;
         if(value===paused)return;paused=value;if(preloading)return;vm.setPaused?.(value);
         if(typeof vm.setPaused!=='function'){if(value)vm.runtime.stop();else vm.start();}
         if(value)void audio.audioContext?.suspend();else void audio.audioContext?.resume();
       },
-      input(device,data){if(!preloading)vm.postIOData(device,data);},
+      input(device,data){if(!preloading && !hooks.compileOnly)vm.postIOData(device,data);},
       observeVirtualControls(receive){return observeVirtualControls(vm,configuration.virtualControls,receive);},
       observeProjectStop(receive){stopObservers.add(receive);return ()=>{stopObservers.delete(receive);};},
       observeProjectRun(receive){runObservers.add(receive);return ()=>{runObservers.delete(receive);};},

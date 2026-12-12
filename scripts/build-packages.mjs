@@ -63,6 +63,7 @@ async function buildNodeEntries() {
       emptyOutDir: false,
       lib: {
         entry: {
+          node: 'packages/core/src/node-compiler.ts',
           webview2: 'packages/core/src/webview2.ts',
           android: 'packages/core/src/android.ts',
           'native-build': 'packages/core/src/native-build.ts',
@@ -79,10 +80,28 @@ async function buildNodeEntries() {
 
 async function buildHostArtifacts() {
   await buildRuntimeHelpers();
+  // The two authoring-compiler bundles are embedded by compiler-sandbox.ts and node-compiler.ts.
   await runVite({
     build: {
       target: 'es2020',
       outDir: 'packages/core/generated',
+      emptyOutDir: false,
+      lib: {entry: 'packages/player/src/compiler-bootstrap.ts', name: 'GandiCompilerBootstrap', formats: ['iife'], fileName: () => 'compiler-bootstrap.js'},
+    },
+  });
+  await runVite({
+    build: {
+      target: 'es2020',
+      outDir: 'packages/core/generated',
+      emptyOutDir: false,
+      lib: {entry: 'packages/core/src/compiler-browser.ts', name: 'GandiAuthoring', formats: ['iife'], fileName: () => 'compiler-client.js'},
+    },
+  });
+  await runVite({
+    build: {
+      target: 'es2020',
+      outDir: 'packages/core/generated',
+      emptyOutDir: false,
       lib: {
         entry: 'packages/core/src/project-worker.ts',
         name: 'GandiPackagerProjectWorker',

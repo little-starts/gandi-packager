@@ -5,6 +5,9 @@ import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {verifyRuntimeDependencies, linkRuntimeDependencies} from './dependencies.mjs';
 import {preserveBitmapResolution} from './bitmap-resolution.mjs';
+import {retainCompilerMedia} from './compiler-media.mjs';
+import {labelCompilerAssets} from './compiler-assets.mjs';
+import {preserveCompilerTreeHooks} from './compiler-tree-hooks.mjs';
 import {normalizeLegacyImports} from './legacy-imports.mjs';
 import {limitSVGTextureDimension} from './texture-dimension.mjs';
 import {monitorNameHelpers} from './monitor-helpers.mjs';
@@ -15,7 +18,7 @@ import {patchOpaqueSvgSandbox} from './svg-sandbox.mjs';
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 
 /** Shared build mechanics; application entry/preludes are explicit trusted inputs. */
-export async function buildGandiRuntime({root: rootInput, entry, workerPreludeEntries = [], profileDirectory}) {
+export async function buildGandiRuntime({root: rootInput, entry, compilerEntry, workerPreludeEntries = [], profileDirectory}) {
 let viteBuild, esbuild;
 try {
   ({build: viteBuild} = await import('vite'));
@@ -33,6 +36,13 @@ const layout = lock.layout || (existsSync(path.join(source, 'packages/vm'))
   ? {vm: 'packages/vm', render: 'packages/render', editor: 'packages/editor', fx: 'packages/fx'}
   : {vm: 'scratch-vm', render: 'scratch-render', editor: 'gandi-gui-3.0', fx: 'gandi-engine'});
 const vmPrefix = layout.vm.replaceAll('\\', '/');
+if (lock.compiledRelease) {
+  if (lock.compiledRelease.abi !== 'gandi-compiled-program-3') throw new Error('Unsupported compiled-release ABI in source lock.');
+  const vmSource = readFileSync(path.join(source, `${vmPrefix}/src/virtual-machine.js`), 'utf8');
+  for (const name of ['exportCompiledProgram', 'inspectCompiledRelease', 'trustCompiledProgramDigest']) {
+    if (!vmSource.includes(`${name} (`)) throw new Error(`Pinned VM does not expose ${name}.`);
+  }
+}
 const renderPrefix = layout.render.replaceAll('\\', '/');
 const editorPrefix = layout.editor.replaceAll('\\', '/');
 const dependencies = verifyRuntimeDependencies({root, local, profileDirectory});
@@ -180,7 +190,10 @@ const dependencyPlugin = {
     const normalizedId = id.replaceAll('\\', '/');
     if (normalizedId.endsWith(`/${editorPrefix}/src/theme.css`)) return {code: isolateStageTheme(code), map: null};
     if (normalizedId.endsWith(`/${editorPrefix}/src/blocks/variables.ts`)) return {code: monitorNameHelpers(code), map: null};
-    if (normalizedId.endsWith(`/${vmPrefix}/src/import/load-costume.js`)) return {code: preserveBitmapResolution(code), map: null};
+    if (normalizedId.endsWith(`/${vmPrefix}/src/import/load-costume.js`)) return {code: retainCompilerMedia(preserveBitmapResolution(code),'costume'), map: null};
+    if (normalizedId.endsWith(`/${vmPrefix}/src/import/load-sound.js`)) return {code: retainCompilerMedia(code,'sound'), map: null};
+    if (normalizedId.endsWith(`/${vmPrefix}/src/serialization/sb3.js`)) return {code: labelCompilerAssets(code), map: null};
+    if (normalizedId.endsWith(`/${vmPrefix}/src/compiler/irgen.js`)) return {code: preserveCompilerTreeHooks(code), map: null};
     if (normalizedId.endsWith(`/${renderPrefix}/src/SVGSkin.js`)) return {code: limitSVGTextureDimension(code), map: null};
     if (normalizedId.endsWith('/@turbowarp/scratch-svg-renderer/src/tw-svg-sandbox.js')) return {code: patchOpaqueSvgSandbox(code), map: null};
     if (normalizedId.endsWith(`/${vmPrefix}/src/extension-support/extension-load-helper.js`)) return {code: accelerateExtensionPreparation(preserveLocalExtensionURL(code)), map: null};
@@ -201,7 +214,16 @@ const viteOptions = () => ({
   }
 });
 await viteBuild(viteOptions());
+if (lock.compiledRelease) {
+  const compilerOptions = viteOptions();
+  compilerOptions.build.emptyOutDir = false;
+  compilerOptions.build.lib = {entry: compilerEntry ? path.resolve(root, compilerEntry) : path.join(packageRoot, 'src/compiler-tool.ts'), name: 'Gandi3Compiler', formats: ['iife'], fileName: () => 'compiler-tool.js', cssFileName: 'compiler-tool'};
+  await viteBuild(compilerOptions);
+}
 record(path.join(packageRoot, 'build/bitmap-resolution.mjs'));
+record(path.join(packageRoot, 'build/compiler-media.mjs'));
+record(path.join(packageRoot, 'build/compiler-assets.mjs'));
+record(path.join(packageRoot, 'build/compiler-tree-hooks.mjs'));
 record(path.join(packageRoot, 'build/legacy-imports.mjs'));
 record(path.join(packageRoot, 'build/texture-dimension.mjs'));
 record(path.join(packageRoot, 'build/monitor-helpers.mjs'));
@@ -241,6 +263,11 @@ const manifest = {schemaVersion: 1, id: 'gandi3', version: lock.commit,
   capabilities: ['scenes', 'library', 'tilemap', 'bundled-engines', 'execution-options', 'virtual-controls', 'costume-baking', 'costume-texture-limit', 'costume-preloading', 'window-behavior', 'packaged-runtime', 'player-stage-dom'], tools: {costumes: 'costume-tool.js'}, files,
   notices: `Gandi 3 runtime and original ${editorPrefix} stage UI dependencies; source ${lock.repository} at ${lock.commit}.\n${lock.licenseReview}\n\n${upstreamNotices}\n\n${fxNotices ? `${fxNotices}\n\n` : ''}${hullNotice}`,
   distribution: 'review-required'};
+if (lock.compiledRelease) {
+  manifest.capabilities.push('precompiled');
+  manifest.compiledRelease = {abi: lock.compiledRelease.abi, vmRevision: 'sha256:' + files.find(file => file.path === 'runtime.js').sha256};
+  manifest.tools.compiler = 'compiler-tool.js';
+}
 writeFileSync(path.join(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 mkdirSync(path.join(root, '.local'), {recursive: true});
 writeFileSync(path.join(root, '.local/runtime-build-inputs.json'), JSON.stringify({commit: lock.commit, entry: entry || 'generic', workerPreludeEntries, dependencies, files: Object.fromEntries(inputs)}, null, 2));

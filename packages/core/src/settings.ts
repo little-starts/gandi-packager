@@ -22,6 +22,7 @@ export interface PackagerSettings {
   costumes?: CostumeSettings;
   virtualControls?: VirtualControlsSettings;
   audio?: AudioSettings;
+  precompile?: boolean;
   player: PlayerOptions;
   target: string;
   desktop: ElectronSettings;
@@ -33,6 +34,8 @@ export interface SettingsConstraints {
   /** Trusted application's installed target IDs, never supplied by the file. */
   targets?: readonly string[];
   player?: PlayerOptionConstraints;
+  /** False when the installed runtime has no authoring compiler. */
+  precompile?: boolean;
   legacy?: LegacySettingsPolicy;
 }
 const fail = (message: string): never => {throw new PackagerError('INVALID_SETTINGS', message);};
@@ -46,7 +49,7 @@ function keys(value: Record<string, any>, allowed: readonly string[]) {
 }
 function normalize(value: unknown, constraints: SettingsConstraints): PackagerSettings {
   const input = object(value);
-  keys(input, ['player', 'target', 'desktop', 'android', 'presentation', 'icon', 'audio', 'virtualControls', 'costumes', 'loadingScreen']);
+  keys(input, ['player', 'target', 'desktop', 'android', 'presentation', 'icon', 'audio', 'virtualControls', 'costumes', 'loadingScreen', 'precompile']);
   const playerInput = object(input.player);
   keys(playerInput, Object.keys(defaultPlayerOptions));
   if (typeof playerInput.title !== 'string' || playerInput.title.length > 4096) fail('Settings title must be at most 4096 characters.');
@@ -61,6 +64,12 @@ function normalize(value: unknown, constraints: SettingsConstraints): PackagerSe
   const desktop = validateElectronSettings(object(input.desktop));
   const result: PackagerSettings = {player, target: input.target, desktop};
   if (input.android !== undefined) result.android = validateAndroidSettings(object(input.android));
+  if (input.precompile !== undefined) {
+    if (typeof input.precompile !== 'boolean') fail('precompile must be a boolean.');
+    if (input.precompile && !player.compiler) fail('Precompilation requires the compiler to be enabled.');
+    if (input.precompile && constraints.precompile === false) throw new PackagerError('RUNTIME_CAPABILITY', 'The installed runtime does not provide precompilation.');
+    result.precompile = input.precompile;
+  }
   if (input.loadingScreen !== undefined) result.loadingScreen = validateLoadingScreen(input.loadingScreen);
   if (input.audio !== undefined) result.audio = validateAudioSettings(input.audio);
   if (input.costumes !== undefined) result.costumes = validateCostumeSettings(input.costumes);
@@ -104,7 +113,7 @@ export function parsePackagerSettings(text: string, constraints: SettingsConstra
   if (document!.format === undefined && isLegacySettings(document!)) {
     return normalize(migrateLegacySettings(document!, constraints.legacy), constraints);
   }
-  keys(document!, ['format', 'version', 'player', 'target', 'desktop', 'android', 'presentation', 'icon', 'audio', 'virtualControls', 'costumes', 'loadingScreen']);
+  keys(document!, ['format', 'version', 'player', 'target', 'desktop', 'android', 'presentation', 'icon', 'audio', 'virtualControls', 'costumes', 'loadingScreen', 'precompile']);
   if (document!.format !== 'gandi-packager-settings' || document!.version !== 1) fail('Unsupported settings file version.');
   const {format, version, ...settings} = document!;
   if (settings.icon !== undefined) {

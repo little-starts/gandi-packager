@@ -50,8 +50,10 @@ export interface RuntimeManifest {
   capabilities: string[];
   files: Array<{path: string; sha256: string; mediaType?: string}>;
   notices: string;
+  /** Explicit compiled-program ABI and exact executable build identity. */
+  compiledRelease?: {abi: string; vmRevision: string};
   /** Optional trusted authoring helper, covered by the runtime file hashes. */
-  tools?: {costumes?: string};
+  tools?: {costumes?: string; compiler?: string};
   distribution: 'verified' | 'review-required';
   /** Allowed values for options restricted by this runtime. Omitted keys are unrestricted. */
   playerOptions?: PlayerOptionConstraints;
@@ -102,7 +104,7 @@ export interface PackagerPlugin {
   afterExport?(artifact: Artifact, context: ExportPostProcessContext): Promise<Artifact | void> | Artifact | void;
 }
 export interface ProgressEvent {
-  phase: 'read' | 'analyze' | 'assets' | 'runtime' | 'desktop-download' | 'export';
+  phase: 'read' | 'analyze' | 'assets' | 'runtime' | 'precompile' | 'desktop-download' | 'export';
   completed: number;
   total: number;
   message?: string;
@@ -148,6 +150,8 @@ export interface AudioConversionStats {converted: number; references: number; in
 export interface PrepareOptions extends TaskContext {
   /** Optional external HTML/script/style/file injection into packaged outputs. */
   inject?: SiteInjection;
+  /** Compile without running block scripts and omit block graphs in the release. */
+  precompile?: boolean;
   loadingScreen?: import('./loading-screen').LoadingScreenSettings;
   loadingBrand?: import('./loading-screen').LoadingBrand;
   costumes?: import('./costume-settings').CostumeSettings;
@@ -175,6 +179,7 @@ export interface PreparationContext extends TaskContext {
   options: PlayerOptions;
 }
 export interface PreparedProject extends PreparationContext {
+  compiledProgram?: CompiledProgramReceipt;
   costumeConversion?: import('./costume-conversion').CostumeConversionStats;
   audioConversion?: AudioConversionStats;
   archive: Uint8Array;
@@ -188,6 +193,17 @@ export interface Artifact {
   data: Uint8Array;
   warnings: string[];
 }
+export interface CompiledProgramReceipt {abi: string; vmRevision: string; digest: string}
+export interface CompiledProjectData {json: string; files: Array<{path: string; data: Uint8Array}>}
+/** Trusted authoring transport. Project data cannot select or configure it. */
+export interface AuthoringCompilerRequest {
+  bytes: Uint8Array;
+  tool: Uint8Array;
+  runtime: Pick<RuntimeManifest, 'id' | 'version' | 'compiledRelease'>;
+  player: PlayerOptions;
+  resources: Array<{path: string; data: Uint8Array}>;
+}
+export type AuthoringCompiler = (request: AuthoringCompilerRequest, signal?: AbortSignal) => Promise<CompiledProjectData>;
 export interface ExportTarget {
   id: string;
   export(project: PreparedProject, context: TaskContext): Promise<Artifact>;
@@ -196,4 +212,6 @@ export interface PackagerConfiguration {
   runtimes: RuntimeAdapter[];
   plugins?: PackagerPlugin[];
   targets?: ExportTarget[];
+  /** Trusted authoring transport used when a project is precompiled outside a browser. */
+  authoringCompiler?: AuthoringCompiler;
 }

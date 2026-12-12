@@ -49,6 +49,11 @@
       "import": "./dist/runtime-helpers.js",
       "require": "./dist/runtime-helpers.cjs"
     },
+    "./node": {
+      "types": "./dist/node-compiler.d.ts",
+      "import": "./dist/node.js",
+      "require": "./dist/node.cjs"
+    },
     "./webview2": {
       "types": "./dist/webview2.d.ts",
       "import": "./dist/webview2.js",

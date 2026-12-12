@@ -38,7 +38,8 @@ function gameDocument(project: PreparedProject, payload: {resource:string} | {fi
   tree.appendChild(body, create('main', {id: 'player-root'}));
   const manifest = project.runtime.manifest;
   const config = {
-    schemaVersion: 1, embedded: true, presentation: project.presentation, runtime: {id: manifest.id, version: manifest.version},
+    schemaVersion: 1, embedded: true, presentation: project.presentation, runtime: {id: manifest.id, version: manifest.version, ...(manifest.compiledRelease?{compiledRelease:manifest.compiledRelease}:{})},
+    ...(project.compiledProgram?{compiledProgram:project.compiledProgram}:{}),
     player: project.options, virtualControls: project.virtualControls, preloadCostumes: project.preloadCostumes,
     project: payload, entry: manifest.entry,
     styles: [...project.runtime.files, ...project.extraFiles].filter(file => file.path.endsWith('.css')).map(file => file.path),

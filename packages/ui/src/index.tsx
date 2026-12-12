@@ -10,6 +10,7 @@ import {DesktopOptions, desktopLabel} from './DesktopOptions';
 import {DesktopWindowOptions} from './DesktopWindowOptions';
 import {createDesktopSource} from './desktop-source';
 import {RuntimeOptions} from './RuntimeOptions';
+import {PrecompileOptions} from './PrecompileOptions';
 import './style.css';
 import {ApplicationIconInput,type SelectedIcon} from './ApplicationIconInput';
 import {maximumSettingsBytes, type LegacySettingsPolicy} from '@gandi-packager/core';
@@ -205,6 +206,8 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
   const [presentation, setPresentation] = useState<Presentation>();
   const [icon,setIcon]=useState<SelectedIcon>();
   const [constraints, setConstraints] = useState<PlayerOptionConstraints>({});
+  const [precompile, setPrecompile] = useState(false);
+  const [supportsPrecompile, setSupportsPrecompile] = useState(false);
   const [checkingRuntime, setCheckingRuntime] = useState(false);
   const [section, setSection] = useState(0);
   const controller = useRef<AbortController | null>(null);
@@ -223,7 +226,7 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
   }, [native]);
   useEffect(() => {
     const pending = new AbortController();
-    setConstraints({}); setCheckingRuntime(true);
+    setConstraints({}); setSupportsPrecompile(false); setCheckingRuntime(true);
     const describe = async () => {
       try {
         const manifest = await installedRuntime.describe?.(pending.signal);
@@ -236,6 +239,7 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
         }
         if (!manifest?.capabilities.includes('costume-texture-limit')) allowed.maxTextureDimension = [2048];
         setConstraints(allowed);
+        setSupportsPrecompile(!!(manifest?.capabilities.includes('precompiled') && manifest.compiledRelease && manifest.tools?.compiler && (!manifest.playerOptions?.compiler || manifest.playerOptions.compiler.includes(true))));
         setOptions(current => {
           const next = {...current};
           for (const key of Object.keys(allowed) as (keyof PlayerOptions)[]) {
@@ -287,6 +291,8 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
       setStatus(event.message === 'extract-project' ? (locale === 'zh' ? '正在读取作品…' : 'Reading project…') : (locale === 'zh' ? '正在整理作品…' : 'Preparing project archive…'));
     } else if (event.message === 'fetch-extensions') {
       setStatus(`${locale === 'zh' ? '正在收集扩展资源' : 'Collecting extension resources'} · ${event.completed}${event.total ? ` / ${event.total}` : ''}`);
+    } else if (event.phase === 'precompile') {
+      setStatus(locale === 'zh' ? '正在预编译脚本…' : 'Precompiling scripts…');
     } else if (event.phase === 'desktop-download') {
       const size = (value:number) => (value / 1048576).toFixed(1);
       setStatus(`${locale === 'zh' ? '下载桌面组件' : 'Downloading desktop runtime'} · ${size(event.completed)}${event.total ? ` / ${size(event.total)}` : ''} MB`);
@@ -324,7 +330,7 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
     } finally { finish(pending); }
   };
   const loadFile = (file: File) => importProject(file);
-  const settingsConstraints = () => ({targets: ['html', 'zip', 'zip-one-asset', ...(builtInWK?[wkwebviewTargetId]:[]), ...builtInDesktop.map(item => item.id), ...(builtInNative(webview2TargetId) ? [webview2TargetId] : []), ...(builtInNative(androidTargetId) ? [androidTargetId] : []), ...exportTargets.map(item => item.id)], player: constraints, legacy: legacySettings});
+  const settingsConstraints = () => ({targets: ['html', 'zip', 'zip-one-asset', ...(builtInWK?[wkwebviewTargetId]:[]), ...builtInDesktop.map(item => item.id), ...(builtInNative(webview2TargetId) ? [webview2TargetId] : []), ...(builtInNative(androidTargetId) ? [androidTargetId] : []), ...exportTargets.map(item => item.id)], player: constraints, precompile: supportsPrecompile, legacy: legacySettings});
   const restoreSettings = async (file: File) => {
     const pending = begin('settings');
     try {
@@ -339,6 +345,7 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
       setLoadingScreen(settings.loadingScreen || structuredClone(defaultLoadingScreen));
       setCostumes(settings.costumes || {...defaultCostumeSettings});
       setVirtualControls(settings.virtualControls || {...defaultVirtualControls});
+      setPrecompile(!!settings.precompile);
       setPresentation(settings.presentation); setIcon(settings.icon); setDesktopFiles({});
       setAuthoringState(restored.state);
       changed(); setWarnings([]);
@@ -366,7 +373,7 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
       const taskContext = {signal: pending.signal, onProgress: (event: ProgressEvent) => {
         if(controller.current===pending && !pending.signal.aborted)showProgress(event);
       }};
-      const prepared = await api.prepare(project, {...taskContext, resolveAsset: authoring?.resolveAsset, runtime, player: options, presentation, icon: icon?.data, audio, costumes, virtualControls, loadingScreen, loadingBrand});
+      const prepared = await api.prepare(project, {...taskContext, resolveAsset: authoring?.resolveAsset, runtime, precompile, player: options, presentation, icon: icon?.data, audio, costumes, virtualControls, loadingScreen, loadingBrand});
       const result = await api.export(prepared, forPreview ? 'html' : target, taskContext);
       pending.signal.throwIfAborted();
       if(controller.current!==pending)return;
@@ -543,7 +550,8 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
                   <Toggle label={t.autoplay} hint={t.autoplayHint} checked={options.autoplay} onChange={value => update('autoplay', value)}/>
                 </Group>
               </>}
-              {tab === 'runtime' && <RuntimeOptions locale={locale} value={options} constraints={constraints} onChange={update}/>}
+              {tab === 'runtime' && <><RuntimeOptions locale={locale} value={options} constraints={constraints} onChange={update}/>
+                <PrecompileOptions locale={locale} value={precompile} supported={supportsPrecompile} compiled={!!project?.analysis.capabilities.includes('precompiled')} onChange={value => {setPrecompile(value); if (value) setOptions(current => ({...current, compiler: true})); setPreview(''); setArtifact(undefined);}}/></>}
               {tab === 'loading' && <LoadingScreenOptions locale={locale} value={loadingScreen} onChange={value => {setLoadingScreen(value); changed();}}/>}
               {tab === 'media' && <>
                 <AudioOptions locale={locale} value={audio} onChange={value => {setAudio(value); changed();}}/>
@@ -567,7 +575,7 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
                 setAuthoringState(value); changed(); setWarnings([]);
               }})}
               {tab === 'presets' && <SettingsTransfer locale={locale} disabled={busy || checkingRuntime} onImport={file => void restoreSettings(file)} onError={setError}
-                serialize={() => writeAuthoringSettings({player: options, target, desktop: desktopSettings, ...(androidSettings.packageName || androidSettings.orientation !== 'unspecified' || androidSettings.fullscreen === false ? {android: androidSettings} : {}), presentation, icon, virtualControls, loadingScreen, ...(costumes.bake || costumes.scale !== 2 || costumes.preload ? {costumes} : {}), ...(audio.enabled || audio.sampleRate !== 48000 ? {audio} : {})}, authoringState, settingsConstraints(), authoring)}/>}
+                serialize={() => writeAuthoringSettings({player: options, target, desktop: desktopSettings, ...(precompile ? {precompile: true} : {}), ...(androidSettings.packageName || androidSettings.orientation !== 'unspecified' || androidSettings.fullscreen === false ? {android: androidSettings} : {}), presentation, icon, virtualControls, loadingScreen, ...(costumes.bake || costumes.scale !== 2 || costumes.preload ? {costumes} : {}), ...(audio.enabled || audio.sampleRate !== 48000 ? {audio} : {})}, authoringState, settingsConstraints(), authoring)}/>}
               {task === 'settings' || (status === t.restored && !busy) ? <p className="gp-status" role="status">{status}</p> : null}
             </fieldset>
           </div>

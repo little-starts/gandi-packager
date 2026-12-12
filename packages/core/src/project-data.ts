@@ -28,6 +28,7 @@ export function analyzeProject(json: JsonObject | null): ProjectAnalysis {
       }
     }
     if (obj.tilemap) capabilities.add('tilemap');
+    if (obj.gandiCompiledProgram) capabilities.add('precompiled');
     if (obj.gandi?.library || (location === '$' && obj.library)) capabilities.add('library');
     for (const [key, value] of Object.entries(obj)) visit(value, `${location}.${key}`);
   };

@@ -9,7 +9,7 @@ import {trackPointerGestures} from './pointer-gestures';
 import {bindMouseWheel} from './mouse-wheel';
 import {waitForPlayerFrame} from './frame-ready';
 import {StageSurface, stageSurfaceClasses} from './StageSurface';
-import type {Presentation, PlayerOptions, VirtualControlsSettings} from '@gandi-packager/core';
+import type {Presentation, PlayerOptions, VirtualControlsSettings, CompiledProgramReceipt} from '@gandi-packager/core';
 export type {VirtualControlsState} from './VirtualControls';
 export type {GandiBridgeV2,BridgeCall,BridgeEvent,BridgeResult,BridgeSnapshot} from '@gandi-packager/core/runtime-helpers';
 
@@ -19,7 +19,8 @@ export interface PlayerConfiguration {
   embedded?: boolean;
   presentation?: Presentation;
   schemaVersion: 1;
-  runtime: {id: string; version: string};
+  compiledProgram?: CompiledProgramReceipt;
+  runtime: {id: string; version: string; compiledRelease?: {abi: string; vmRevision: string}};
   player: PlayerOptions;
   project: {url?: string; encoding?: string; data?: string};
   notices: string;
@@ -30,6 +31,8 @@ export interface PlayerSession {
   observeProjectRun?(receive: () => void): () => void;
   observeVirtualControls?(receive: (state: VirtualControlsState) => void): () => void;
   load(bytes: Uint8Array, progress?: (message: string, progress?: number) => void): Promise<void>;
+  /** Available only to a trusted compiler session with its scheduler disabled. */
+  compileProject?(): import('@gandi-packager/core').CompiledProjectData;
   start(): void;
   stop(): void;
   pause(paused: boolean): void;
