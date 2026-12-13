@@ -5,6 +5,7 @@ import {validateElectronSettings, type ElectronSettings} from './desktop/electro
 import {electronDistributions} from './desktop/distributions';
 import {wkwebviewTargetId} from './desktop/wkwebview';
 import {validateAndroidSettings, type AndroidSettings} from './desktop/native';
+import {validateIOSSettings, type IOSSettings} from './desktop/ios';
 import {validatePresentation, type Presentation} from './presentation';
 import {validateApplicationIcon, type ApplicationIcon} from './application-icon';
 import type {PlayerOptions, PlayerOptionConstraints} from './types';
@@ -27,6 +28,7 @@ export interface PackagerSettings {
   target: string;
   desktop: ElectronSettings;
   android?: AndroidSettings;
+  ios?: IOSSettings;
   presentation?: Presentation;
   icon?: ApplicationIcon & {name: string};
 }
@@ -49,7 +51,7 @@ function keys(value: Record<string, any>, allowed: readonly string[]) {
 }
 function normalize(value: unknown, constraints: SettingsConstraints): PackagerSettings {
   const input = object(value);
-  keys(input, ['player', 'target', 'desktop', 'android', 'presentation', 'icon', 'audio', 'virtualControls', 'costumes', 'loadingScreen', 'precompile']);
+  keys(input, ['player', 'target', 'desktop', 'android', 'ios', 'presentation', 'icon', 'audio', 'virtualControls', 'costumes', 'loadingScreen', 'precompile']);
   const playerInput = object(input.player);
   keys(playerInput, Object.keys(defaultPlayerOptions));
   if (typeof playerInput.title !== 'string' || playerInput.title.length > 4096) fail('Settings title must be at most 4096 characters.');
@@ -64,6 +66,7 @@ function normalize(value: unknown, constraints: SettingsConstraints): PackagerSe
   const desktop = validateElectronSettings(object(input.desktop));
   const result: PackagerSettings = {player, target: input.target, desktop};
   if (input.android !== undefined) result.android = validateAndroidSettings(object(input.android));
+  if (input.ios !== undefined) result.ios = validateIOSSettings(object(input.ios));
   if (input.precompile !== undefined) {
     if (typeof input.precompile !== 'boolean') fail('precompile must be a boolean.');
     if (input.precompile && !player.compiler) fail('Precompilation requires the compiler to be enabled.');
@@ -113,7 +116,7 @@ export function parsePackagerSettings(text: string, constraints: SettingsConstra
   if (document!.format === undefined && isLegacySettings(document!)) {
     return normalize(migrateLegacySettings(document!, constraints.legacy), constraints);
   }
-  keys(document!, ['format', 'version', 'player', 'target', 'desktop', 'android', 'presentation', 'icon', 'audio', 'virtualControls', 'costumes', 'loadingScreen', 'precompile']);
+  keys(document!, ['format', 'version', 'player', 'target', 'desktop', 'android', 'ios', 'presentation', 'icon', 'audio', 'virtualControls', 'costumes', 'loadingScreen', 'precompile']);
   if (document!.format !== 'gandi-packager-settings' || document!.version !== 1) fail('Unsupported settings file version.');
   const {format, version, ...settings} = document!;
   if (settings.icon !== undefined) {

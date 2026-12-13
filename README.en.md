@@ -20,6 +20,7 @@
   - **Windows Single Executable** (`.exe`): Powered by system WebView2, double-click to run.
   - **Windows / Linux / macOS Desktop**: Powered by Electron (x64 / ia32 / arm64 / macOS Universal), plus a lightweight macOS WKWebView shell built on system WebKit.
   - **Android APK** (`.apk`): Native Android shell backed by `WebViewAssetLoader`, supporting custom icons, screen orientation, fullscreen mode, and release signing.
+  - **iOS unsigned .ipa**: WKWebView shell (template compiled on GitHub Actions macOS), assembled in pure JS in the browser; sign it yourself (AltStore / SideStore / TrollStore / Xcode). See [docs/ios-unsigned-ipa.md](docs/ios-unsigned-ipa.md).
 - **High Performance & Native Compatibility**
   - Parallel runtime and project loading with real-progress feedback.
   - Full support for the native Gandi 3 VM, stage widgets (ask prompts, monitors), multi-scene projects, tilemaps, physics/lighting/particle engines, and virtual controls.
