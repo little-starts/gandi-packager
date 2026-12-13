@@ -1,0 +1,94 @@
+name: iOS template (unsigned)
+# Builds the unsigned iOS WKWebView shell template used by the "iOS · unsigned .ipa"
+# export. No Apple signing identity, provisioning profile or secret is used.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*', 'ios-template-*']
+    paths:
+      - 'native/ios/**'
+      - 'packages/core/src/desktop/ios*'
+      - 'scripts/build-ios-template.mjs'
+      - '.github/workflows/ios-template.yml'
+  pull_request:
+    paths:
+      - 'native/ios/**'
+      - 'packages/core/src/desktop/ios*'
+      - 'scripts/build-ios-template.mjs'
+      - '.github/workflows/ios-template.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.7.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm packages:build
+      - name: Show Xcode and iOS SDK
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Build unsigned iOS template (CODE_SIGNING_ALLOWED=NO equivalent)
+        env:
+          CODE_SIGNING_ALLOWED: 'NO'
+          CODE_SIGNING_REQUIRED: 'NO'
+        run: node scripts/build-ios-template.mjs
+      - name: Verify the template is unsigned and deterministic
+        run: |
+          cd public/native/ios-template
+          shasum -a 256 -c gandi-packager-ios-template.zip.sha256
+          unzip -l gandi-packager-ios-template.zip
+          rm -rf /tmp/ios-check && mkdir /tmp/ios-check && unzip -q gandi-packager-ios-template.zip -d /tmp/ios-check
+          file /tmp/ios-check/PlayerShell.app/PlayerShell
+          if codesign -dv /tmp/ios-check/PlayerShell.app 2>/dev/null; then echo "Template must be unsigned" && exit 1; fi
+          cd ../../..
+          first=$(cut -d' ' -f1 public/native/ios-template/gandi-packager-ios-template.zip.sha256)
+          node scripts/build-ios-template.mjs
+          second=$(cut -d' ' -f1 public/native/ios-template/gandi-packager-ios-template.zip.sha256)
+          echo "first=$first second=$second"
+          test "$first" = "$second"
+      - name: Summary
+        run: |
+          {
+            echo "### Unsigned iOS template"
+            echo ""
+            echo '```'
+            cat public/native/ios-template/gandi-packager-ios-template.zip.sha256
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gandi-packager-ios-template
+          path: |
+            public/native/ios-template/gandi-packager-ios-template.zip
+            public/native/ios-template/gandi-packager-ios-template.zip.sha256
+            public/native/ios-template/manifest.json
+          if-no-files-found: error
+          retention-days: 90
+  release:
+    # Attach the template to a GitHub Release only for tag pushes.
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gandi-packager-ios-template
+          path: ios-template
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ios-template/gandi-packager-ios-template.zip
+            ios-template/gandi-packager-ios-template.zip.sha256

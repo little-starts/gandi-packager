@@ -20,6 +20,7 @@
   - **Windows 单文件**（`.exe`）：基于系统 WebView2，单文件双击运行。
   - **Windows / Linux / macOS 桌面端**：基于 Electron（支持 x64 / ia32 / arm64 / macOS Universal），macOS 另支持基于系统 WebKit 的轻量 WKWebView 壳。
   - **Android APK**（`.apk`）：基于 WebViewAssetLoader 的原生安卓壳，支持自定义图标、方向、全屏与 Release 签名。
+  - **iOS 未签名 .ipa**：基于 WKWebView 的原生壳（模板由 GitHub Actions macOS 编译），浏览器内纯 JS 组装，需用户自行签名（AltStore / SideStore / TrollStore / Xcode），见 [docs/ios-unsigned-ipa.md](docs/ios-unsigned-ipa.md)。
 - **高性能与原版兼容**
   - 运行时与作品并行加载，进度条按真实进度推进；
   - 完整支持 Gandi 3 原版 VM、舞台组件（问答框、监视器）、多场景、瓦片地图、物理/光照/粒子引擎与虚拟按键；

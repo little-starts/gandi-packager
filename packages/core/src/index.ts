@@ -48,6 +48,9 @@ export {createWebView2Target, createAndroidTarget, validateAndroidSettings, defa
   type NativeTargetId, type NativeBuildRequest, type NativeBuildResult, type NativeBuilder, type NativeTargetOptions, type AndroidSettings} from './desktop/native';
 export {createWKWebViewTarget, validateWKWebViewManifest, validateWKWebViewShell, wkwebviewShellFromURL, wkwebviewShellFromZIP,
   wkwebviewTargetId, maximumWKWebViewShellBytes, type WKWebViewShellManifest, type WKWebViewShell, type WKWebViewShellLoader, type WKWebViewTargetOptions} from './desktop/wkwebview';
+export {createIOSTarget, validateIOSSettings, defaultIOSBundleIdentifier, parseIOSTemplate, validateIOSTemplateManifest, validateIOSExecutable,
+  iosTemplateFromURL, patchIOSPlist, iosBundleName, iosVersion, iosTargetId, iosTemplateKind, iosTemplateSourceFiles, maximumIOSTemplateBytes,
+  type IOSSettings, type IOSTemplate, type IOSTemplateManifest, type IOSTemplateLoader, type IOSTargetOptions, type PlistValue} from './desktop/ios';
 
 async function validateRuntime(runtime: RuntimeBundle, context: TaskContext): Promise<void> {
   const declared = new Set<string>();

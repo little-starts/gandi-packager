@@ -5,6 +5,8 @@ import {createPackager, defaultPlayerOptions, projectPlayerOptions, validatePres
 import {createElectronTarget, electronDistributions, validateElectronSettings, type ElectronTargetDistribution, type ElectronTargetOptions, type ElectronSettings, type ProgressEvent} from '@gandi-packager/core';
 import {createWebView2Target, createAndroidTarget, validateAndroidSettings, webview2TargetId, androidTargetId, type AndroidSettings, type NativeBuilder, type NativeTargetId} from '@gandi-packager/core';
 import {AndroidOptions} from './AndroidOptions';
+import {IOSOptions} from './IOSOptions';
+import {createIOSTarget, iosTargetId, iosTemplateFromURL, maximumIOSTemplateBytes, validateIOSSettings, type IOSSettings, type IOSTemplateLoader} from '@gandi-packager/core';
 import {createNativeBuildClient, type NativeStatus} from './native-client';
 import {DesktopOptions, desktopLabel} from './DesktopOptions';
 import {DesktopWindowOptions} from './DesktopWindowOptions';
@@ -59,7 +61,8 @@ const labels = {
     electron: 'Electron 应用', macDesc: 'Electron 或系统 WebKit', architecture: '架构',
     winElectron: '自带浏览器内核，兼容性最好，体积较大', webview2: '单个 .exe，用系统自带的 WebView2，体积小', singleExe: '单文件',
     webview2Note: '导出一个 x64 的单文件 .exe，使用 Windows 自带的 Edge WebView2 运行时（Windows 11 已内置，Windows 10 可能需要安装）。由本机的 .NET Framework 编译器生成，不需要下载 Electron。',
-    mobile: '手机', android: '安卓安装包，在本机用 Gradle 编译', nativeChecking: '正在检查本机构建工具…', nativeUnavailable: '本机暂时不能构建',
+    mobile: '手机', android: '安卓安装包，在本机用 Gradle 编译', ios: '未签名 .ipa，需自行签名（AltStore / SideStore / TrollStore / Xcode）', iosTag: '未签名',
+    iosExporting: '正在生成未签名 .ipa…', iosLoading: '正在读取 iOS 模板…', nativeChecking: '正在检查本机构建工具…', nativeUnavailable: '本机暂时不能构建',
     nativeNoService: '需要用 pnpm dev 启动打包器，由本机构建服务编译。',
     androidSetup: '需要本机安装 JDK 17、Android SDK 35 和 Gradle 8.8，并设置 GANDI_ANDROID_HOME（或 JAVA_HOME、ANDROID_HOME、GANDI_GRADLE），然后重启 pnpm dev。',
     webview2Setup: '需要在 Windows 上运行，并装有 .NET Framework 4.x 编译器。',
@@ -94,7 +97,8 @@ const labels = {
     electron: 'Electron app', macDesc: 'Electron or system WebKit', architecture: 'Architecture',
     winElectron: 'Bundles its own browser engine; most compatible, larger download', webview2: 'One small .exe that uses the WebView2 built into Windows', singleExe: 'Single file',
     webview2Note: 'Exports one x64 .exe that runs on the Edge WebView2 runtime built into Windows 11 (Windows 10 may need to install it). Compiled by the .NET Framework compiler on this computer; no Electron download.',
-    mobile: 'Mobile', android: 'An Android installer, compiled with Gradle on this computer', nativeChecking: 'Checking build tools on this computer…', nativeUnavailable: 'This computer cannot build it yet',
+    mobile: 'Mobile', android: 'An Android installer, compiled with Gradle on this computer', ios: 'Unsigned .ipa; sign it yourself (AltStore / SideStore / TrollStore / Xcode)', iosTag: 'Unsigned',
+    iosExporting: 'Writing the unsigned .ipa…', iosLoading: 'Reading the iOS template…', nativeChecking: 'Checking build tools on this computer…', nativeUnavailable: 'This computer cannot build it yet',
     nativeNoService: 'Start the packager with pnpm dev so its local build service can compile this.',
     androidSetup: 'Install JDK 17, Android SDK 35 and Gradle 8.8, set GANDI_ANDROID_HOME (or JAVA_HOME, ANDROID_HOME and GANDI_GRADLE), then restart pnpm dev.',
     webview2Setup: 'Needs Windows with the .NET Framework 4.x compiler.',
@@ -109,6 +113,13 @@ const labels = {
 export interface PackagerAppProps {
   /** Trusted installed native shell; never sourced from game or theme data. */
   wkwebviewShell?: WKWebViewShellLoader;
+  /**
+   * Trusted default iOS template archive (unsigned WKWebView shell built on macOS CI).
+   * A loader, a URL, or false to hide the iOS target. Default: ./native/ios-template/gandi-packager-ios-template.zip.
+   */
+  iosTemplate?: IOSTemplateLoader | string | false;
+  /** Pinned SHA-256 of the default iOS template archive. */
+  iosTemplateSha256?: string;
   exportTargets?: ExportTarget[];
   desktopDistributions?: readonly ElectronTargetDistribution[];
   /** Optional custom desktop target factory (e.g. to attach post-processing hooks). */
@@ -160,7 +171,7 @@ function FormatCard({active, disabled, icon, title, tag, detail, note, noteTitle
   </div>;
 }
 
-export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: installedRuntime, plugins = [], importPanel, renderImportPanel, exportTargets = [], desktopDistributions = electronDistributions, createDesktopTarget = createElectronTarget, renderAppearanceExtras, legacySettings, loadingBrand, authoring, nativeBuilder = './__native-build'}: PackagerAppProps) {
+export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-template/gandi-packager-ios-template.zip', iosTemplateSha256 = '', brand = 'Gandi Packager', runtime: installedRuntime, plugins = [], importPanel, renderImportPanel, exportTargets = [], desktopDistributions = electronDistributions, createDesktopTarget = createElectronTarget, renderAppearanceExtras, legacySettings, loadingBrand, authoring, nativeBuilder = './__native-build'}: PackagerAppProps) {
   const [locale, setLocale] = useState<'zh' | 'en'>(() => storedPreference('bp-language') === 'en' ? 'en' : 'zh');
   const [theme, setTheme] = useState(() => storedPreference('bp-theme') || 'dark');
   const t = labels[locale];
@@ -193,6 +204,14 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
   const builtInWK = !exportTargets.some(item=>item.id===wkwebviewTargetId);
   const selectedWK = builtInWK && target===wkwebviewTargetId;
   const [wkShellFile,setWKShellFile]=useState<File>();
+  const builtInIOS = iosTemplate !== false && !exportTargets.some(item => item.id === iosTargetId);
+  const selectedIOS = builtInIOS && target === iosTargetId;
+  const [iosSettings, setIOSSettings] = useState<IOSSettings>({bundleIdentifier: '', orientation: 'unspecified', fullscreen: true});
+  const [iosFile, setIOSFile] = useState<File>();
+  const [iosURL, setIOSURL] = useState('');
+  const [iosSha, setIOSSha] = useState(iosTemplateSha256);
+  const [loadDefaultIOS] = useState(() => typeof iosTemplate === 'function' ? iosTemplate
+    : typeof iosTemplate === 'string' ? iosTemplateFromURL(new URL(iosTemplate, typeof document === 'undefined' ? 'http://localhost/' : document.baseURI).href) : undefined);
   const [loadWKShell]=useState(()=>wkwebviewShell || wkwebviewShellFromURL(new URL('./native/macos-wkwebview/',typeof document==='undefined'?'http://localhost/':document.baseURI).href));
   const [task, setTask] = useState<Task | null>(null);
   const busy = task !== null;
@@ -277,7 +296,16 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
     };
     return authoring?.createDesktopTarget ? authoring.createDesktopTarget(targetOptions, authoringState) : createDesktopTarget(targetOptions);
   }), ...(nativeBuild && builtInNative(webview2TargetId) ? [createWebView2Target({desktop: desktopSettings, build: nativeBuild})] : []),
-  ...(nativeBuild && builtInNative(androidTargetId) ? [createAndroidTarget({desktop: desktopSettings, android: androidSettings, build: nativeBuild})] : [])]});
+  ...(nativeBuild && builtInNative(androidTargetId) ? [createAndroidTarget({desktop: desktopSettings, android: androidSettings, build: nativeBuild})] : []),
+  ...(builtInIOS ? [createIOSTarget({desktop: desktopSettings, ios: iosSettings, templateSha256: iosSha || undefined, loadTemplate: async context => {
+    if (iosFile) {
+      if (iosFile.size > maximumIOSTemplateBytes) throw new Error('iOS template ZIP exceeds 64 MiB.');
+      return new Uint8Array(await iosFile.arrayBuffer());
+    }
+    if (iosURL) return iosTemplateFromURL(new URL(iosURL, document.baseURI).href)(context);
+    if (!loadDefaultIOS) throw new Error('No iOS template is installed. Choose the template ZIP from the GitHub Actions build.');
+    return loadDefaultIOS(context);
+  }})] : [])]});
   /** Any change to what gets packaged invalidates the preview and the last download. */
   const changed = () => {if (preview) setPreviewStale(true); setArtifact(undefined);};
   const update = <K extends keyof PlayerOptions>(key: K, value: PlayerOptions[K]) => { setOptions(current => ({...current, [key]: value})); changed(); };
@@ -298,6 +326,8 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
       setStatus(`${locale === 'zh' ? '下载桌面组件' : 'Downloading desktop runtime'} · ${size(event.completed)}${event.total ? ` / ${size(event.total)}` : ''} MB`);
     } else if (event.message === 'compile-webview2' || event.message === 'compile-android') {
       setStatus(event.message === 'compile-webview2' ? (locale === 'zh' ? '正在本机编译 Windows 程序（WebView2）…' : 'Compiling the Windows app (WebView2) on this computer…') : (locale === 'zh' ? '正在本机用 Gradle 编译 APK，首次可能要几分钟…' : 'Compiling the APK with Gradle on this computer; the first build can take minutes…'));
+    } else if (event.message === 'load-ios-template' || event.message === 'compress-ipa') {
+      setStatus(event.message === 'load-ios-template' ? t.iosLoading : t.iosExporting);
     } else if (event.message === 'compress-desktop' || event.message === 'extract-desktop') {
       setStatus(event.message === 'compress-desktop' ? (locale === 'zh' ? '正在压缩应用…' : 'Compressing application…') : (locale === 'zh' ? '正在解压桌面组件…' : 'Extracting desktop runtime…'));
     } else setStatus(`${t.working} · ${event.phase} ${event.completed}/${event.total}`);
@@ -330,7 +360,7 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
     } finally { finish(pending); }
   };
   const loadFile = (file: File) => importProject(file);
-  const settingsConstraints = () => ({targets: ['html', 'zip', 'zip-one-asset', ...(builtInWK?[wkwebviewTargetId]:[]), ...builtInDesktop.map(item => item.id), ...(builtInNative(webview2TargetId) ? [webview2TargetId] : []), ...(builtInNative(androidTargetId) ? [androidTargetId] : []), ...exportTargets.map(item => item.id)], player: constraints, precompile: supportsPrecompile, legacy: legacySettings});
+  const settingsConstraints = () => ({targets: ['html', 'zip', 'zip-one-asset', ...(builtInWK?[wkwebviewTargetId]:[]), ...builtInDesktop.map(item => item.id), ...(builtInNative(webview2TargetId) ? [webview2TargetId] : []), ...(builtInNative(androidTargetId) ? [androidTargetId] : []), ...(builtInIOS ? [iosTargetId] : []), ...exportTargets.map(item => item.id)], player: constraints, precompile: supportsPrecompile, legacy: legacySettings});
   const restoreSettings = async (file: File) => {
     const pending = begin('settings');
     try {
@@ -341,6 +371,7 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
       if (controller.current !== pending) return;
       setOptions(settings.player); setDesktopSettings(settings.desktop); setTarget(settings.target);
       setAndroidSettings(settings.android || {packageName: '', orientation: 'unspecified', fullscreen: true});
+      setIOSSettings(settings.ios || {bundleIdentifier: '', orientation: 'unspecified', fullscreen: true});
       setAudio(settings.audio || {...defaultAudioSettings});
       setLoadingScreen(settings.loadingScreen || structuredClone(defaultLoadingScreen));
       setCostumes(settings.costumes || {...defaultCostumeSettings});
@@ -367,8 +398,9 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
     setWarnings([]);
     if (!forPreview) setArtifact(undefined);
     try {
-      if (!forPreview && (selectedDesktop || selectedWK || selectedWebView2 || selectedAndroid)) validateElectronSettings({...desktopSettings,packageName:desktopSettings.packageName || options.title});
+      if (!forPreview && (selectedDesktop || selectedWK || selectedWebView2 || selectedAndroid || selectedIOS)) validateElectronSettings({...desktopSettings,packageName:desktopSettings.packageName || options.title});
       if (!forPreview && selectedAndroid) validateAndroidSettings(androidSettings);
+      if (!forPreview && selectedIOS) validateIOSSettings(iosSettings);
       const api = engine();
       const taskContext = {signal: pending.signal, onProgress: (event: ProgressEvent) => {
         if(controller.current===pending && !pending.signal.aborted)showProgress(event);
@@ -394,6 +426,10 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
         setStatus(t.failed);
         const code = (cause as {code?:string}).code;
         if (locale === 'zh' && code === 'DESKTOP_DOWNLOAD') setError('桌面组件下载失败。请在“桌面安装包来源”里选择对应版本和平台的官方 Electron ZIP。');
+        else if (locale === 'zh' && code === 'IOS_TEMPLATE_DOWNLOAD') setError('iOS 模板下载失败。请在“iOS 模板来源”里选择从 GitHub Actions 下载的 gandi-packager-ios-template.zip。');
+        else if (locale === 'zh' && code === 'IOS_TEMPLATE_INTEGRITY') setError('iOS 模板校验失败：SHA-256 与填写的值不一致，或模板文件已损坏。');
+        else if (locale === 'zh' && code?.startsWith('IOS_TEMPLATE')) setError('所选文件不是可用的 iOS 模板，请使用本版本打包器对应的 GitHub Actions 产物。');
+        else if (locale === 'zh' && code === 'IOS_SETTINGS') setError('iOS 设置无效：Bundle ID 形如 com.example.game，版本形如 1.2.3。');
         else if (locale === 'zh' && code === 'DESKTOP_INTEGRITY') setError('Electron 安装包校验失败，请检查所选 ZIP 的版本和平台是否匹配。');
         else setError(String((cause as Error).message));
       }
@@ -428,6 +464,7 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
     if (selectedWK) return ['macOS · WKWebView', 'Universal (Intel + Apple Silicon)'];
     if (selectedWebView2) return ['Windows · WebView2', t.webview2];
     if (selectedAndroid) return ['Android', t.android];
+    if (selectedIOS) return ['iOS · .ipa', t.ios];
     if (selectedDesktop) return [platformName[selectedDesktop.platform], `${t.electron} · ${archLabel(selectedDesktop)}`];
     return [target, ''];
   })();
@@ -575,7 +612,7 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
                 setAuthoringState(value); changed(); setWarnings([]);
               }})}
               {tab === 'presets' && <SettingsTransfer locale={locale} disabled={busy || checkingRuntime} onImport={file => void restoreSettings(file)} onError={setError}
-                serialize={() => writeAuthoringSettings({player: options, target, desktop: desktopSettings, ...(precompile ? {precompile: true} : {}), ...(androidSettings.packageName || androidSettings.orientation !== 'unspecified' || androidSettings.fullscreen === false ? {android: androidSettings} : {}), presentation, icon, virtualControls, loadingScreen, ...(costumes.bake || costumes.scale !== 2 || costumes.preload ? {costumes} : {}), ...(audio.enabled || audio.sampleRate !== 48000 ? {audio} : {})}, authoringState, settingsConstraints(), authoring)}/>}
+                serialize={() => writeAuthoringSettings({player: options, target, desktop: desktopSettings, ...(precompile ? {precompile: true} : {}), ...(androidSettings.packageName || androidSettings.orientation !== 'unspecified' || androidSettings.fullscreen === false ? {android: androidSettings} : {}), ...(iosSettings.bundleIdentifier || iosSettings.orientation !== 'unspecified' || iosSettings.fullscreen === false ? {ios: iosSettings} : {}), presentation, icon, virtualControls, loadingScreen, ...(costumes.bake || costumes.scale !== 2 || costumes.preload ? {costumes} : {}), ...(audio.enabled || audio.sampleRate !== 48000 ? {audio} : {})}, authoringState, settingsConstraints(), authoring)}/>}
               {task === 'settings' || (status === t.restored && !busy) ? <p className="gp-status" role="status">{status}</p> : null}
             </fieldset>
           </div>
@@ -648,14 +685,15 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
                 })}
               </div>
             </>}
-            {builtInNative(androidTargetId) && (() => {
+            {(builtInNative(androidTargetId) || builtInIOS) && (() => {
               const native = nativeCard(androidTargetId);
               return <>
                 <h3 className="gp-group-title">{t.mobile}</h3>
                 <div className="gp-fmts" role="radiogroup" aria-label={t.mobile}>
-                  <FormatCard active={target === androidTargetId} disabled={!native.available} icon="android" title="Android" tag="APK"
+                  {builtInNative(androidTargetId) && <FormatCard active={target === androidTargetId} disabled={!native.available} icon="android" title="Android" tag="APK"
                     detail={native.available ? t.android : native.checking ? t.nativeChecking : t.nativeUnavailable} note={!native.available && !native.checking ? native.reason : undefined} noteTitle={native.detail}
-                    onSelect={() => setTarget(androidTargetId)}/>
+                    onSelect={() => setTarget(androidTargetId)}/>}
+                  {builtInIOS && <FormatCard active={target === iosTargetId} icon="apple" title="iOS · .ipa" tag={t.iosTag} detail={t.ios} onSelect={() => setTarget(iosTargetId)}/>}
                 </div>
               </>;
             })()}
@@ -665,13 +703,16 @@ export function PackagerApp({wkwebviewShell, brand = 'Gandi Packager', runtime: 
                 {exportTargets.map(item => <FormatCard key={item.id} active={target === item.id} icon="box" title={item.id} detail={item.id} onSelect={() => setTarget(item.id)}/>)}
               </div>
             </>}
-            {(selectedDesktop || selectedWK || selectedWebView2 || selectedAndroid) && <div className="gp-card gp-desk-opts">
+            {(selectedDesktop || selectedWK || selectedWebView2 || selectedAndroid || selectedIOS) && <div className="gp-card gp-desk-opts">
               {selectedDesktop ? <DesktopOptions locale={locale} distribution={selectedDesktop} settings={desktopSettings} onChange={value => {setDesktopSettings(value); setArtifact(undefined);}} locals={desktopFiles} onArchiveFile={(id,file) => setDesktopFiles(current => ({...current,[id]:file}))}/>
                 : selectedWK ? <WKWebViewOptions locale={locale} settings={desktopSettings} onChange={value => {setDesktopSettings(value); setArtifact(undefined);}} local={wkShellFile} onFile={setWKShellFile}/>
                 : selectedWebView2 ? <div className="desktop-options">
                   <p className="gp-note">{t.webview2Note}</p>
                   <DesktopWindowOptions locale={locale} settings={desktopSettings} onChange={value => {setDesktopSettings(value); setArtifact(undefined);}}/>
                 </div>
+                : selectedIOS ? <IOSOptions locale={locale} settings={iosSettings} onChange={value => {setIOSSettings(value); setArtifact(undefined);}} desktop={desktopSettings} onDesktopChange={value => {setDesktopSettings(value); setArtifact(undefined);}}
+                  local={iosFile} onFile={value => {setIOSFile(value); setArtifact(undefined);}} templateURL={iosURL} onTemplateURL={value => {setIOSURL(value); setArtifact(undefined);}}
+                  templateSha256={iosSha} onTemplateSha256={value => {setIOSSha(value); setArtifact(undefined);}}/>
                 : <AndroidOptions locale={locale} settings={androidSettings} onChange={value => {setAndroidSettings(value); setArtifact(undefined);}} desktop={desktopSettings} onDesktopChange={value => {setDesktopSettings(value); setArtifact(undefined);}}/>}
             </div>}
           </fieldset>
