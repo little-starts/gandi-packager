@@ -212,3 +212,33 @@ it('validates optional loading brand config and renders branded classic/unity in
   noCoverView.dispose();
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it('skips the intro when set to none: loading starts and covers rotate at once, with no splash or timers left', async () => {
+  vi.useFakeTimers(); vi.stubGlobal('document', {createElement: (tag: string) => new Node(tag)});
+  expect(validateLoadingScreen({intro: 'none'}).intro).toBe('none');
+  const complete = vi.fn(), onLoadStart = vi.fn();
+  const view = createLoadingScreen({...custom(), intro: 'none', tipMode: 'cycle', tips: ['One', 'Two']}, 'Title', complete, undefined, undefined, {deferred: true, onLoadStart});
+  const node = view.node as unknown as Node, [background] = node.children;
+  // Deferred hosts wait for startIntro(); with no intro nothing waits.
+  expect(node.className).toContain('intro-none'); expect(node.dataset.introStarted).toBe('true'); expect(node.dataset.introMode).toBe('2');
+  expect(onLoadStart).toHaveBeenCalledOnce(); expect(background.children[0].srcdoc).toContain(image);
+  expect(node.children.some(child => child.className === 'loading-orbiter')).toBe(false);
+  await Promise.resolve(); expect(complete).toHaveBeenCalledOnce();
+  view.startIntro(); await vi.advanceTimersByTimeAsync(3000); expect(complete).toHaveBeenCalledOnce(); expect(onLoadStart).toHaveBeenCalledOnce();
+  view.dispose(); expect(vi.getTimerCount()).toBe(0);
+});
+
+it('lets a host require an intro, rejecting none from every entry point', async () => {
+  const data = new TextEncoder().encode('globalThis.authoredLoadingRuntime=true;');
+  const runtime: RuntimeBundle = {manifest: {schemaVersion: 1, id: 'gandi3', version: 'fixture', entry: 'runtime.js', files: [{path: 'runtime.js', sha256: await sha256(data)}], capabilities: [], distribution: 'verified', notices: 'Authored fixture'}, files: [{path: 'runtime.js', data}]};
+  const input = new TextEncoder().encode(JSON.stringify({targets: [{isStage: true, name: 'Stage', costumes: [], sounds: [], blocks: {}, variables: {}}]}));
+  const runtimes = [{id: 'gandi3', load: async () => runtime}];
+  const open = createPackager({runtimes}), strict = createPackager({runtimes, requireIntro: true});
+  expect((await open.prepare(await open.inspect(input), {loadingScreen: {...defaultLoadingScreen, intro: 'none'}})).loadingScreen!.intro).toBe('none');
+  await expect(strict.prepare(await strict.inspect(input), {loadingScreen: {...defaultLoadingScreen, intro: 'none'}})).rejects.toMatchObject({code: 'INTRO_REQUIRED'});
+  expect((await strict.prepare(await strict.inspect(input), {loadingScreen: {...defaultLoadingScreen, intro: 'unity'}})).loadingScreen!.intro).toBe('unity');
+  expect((await strict.prepare(await strict.inspect(input))).loadingScreen!.intro).toBe('classic');
+  const legacy = createLegacyAPI({runtimes, requireIntro: true}), packager = new legacy.Packager(); packager.project = await legacy.loadProject(input);
+  Object.assign(packager.options, {target: 'html', loadingScreen: {...defaultLoadingScreen, intro: 'none'}});
+  await expect(packager.package()).rejects.toMatchObject({code: 'INTRO_REQUIRED'});
+});

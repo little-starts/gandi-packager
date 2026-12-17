@@ -40,10 +40,12 @@ export function createLoadingScreen(
   const deferred = options?.deferred === true;
   const hasPlaceholders = settings.placeholders.length > 0;
   const isUnity = settings.intro === 'unity';
+  // No intro: show the loading page as it looks after the intro, and start loading at once.
+  const noIntro = settings.intro === 'none';
   const node = document.createElement('div');
   node.className = `host-loading intro-${settings.intro}`;
-  node.dataset.introMode = '1';
-  node.dataset.introStarted = deferred ? 'false' : 'true';
+  node.dataset.introMode = noIntro && hasPlaceholders ? '2' : '1';
+  node.dataset.introStarted = deferred && !noIntro ? 'false' : 'true';
   node.dataset.loadImmediately = String(settings.loadImmediately === true);
   node.dataset.hasPlaceholders = String(hasPlaceholders);
   if (!settings.showProgress) node.dataset.hideProgress = 'true';
@@ -170,7 +172,7 @@ export function createLoadingScreen(
   node.append(background, intro, footer);
 
   let orbiter: HTMLElement | undefined;
-  if (!isUnity) {
+  if (!isUnity && !noIntro) {
     const bgOverlay = document.createElement('div');
     bgOverlay.className = 'loading-bg-overlay';
     orbiter = document.createElement('div');
@@ -199,7 +201,7 @@ export function createLoadingScreen(
 
   let tipIndex = settings.tipMode === 'cycle' ? 0 : Math.floor(Math.random() * settings.tips.length);
   let coverIndex = 0, closed = false;
-  let introStarted = !deferred;
+  let introStarted = !deferred || noIntro;
   let introHeld = false;
   let projectLoaded = false;
   let unityExitStarted = false;
@@ -315,7 +317,13 @@ export function createLoadingScreen(
   }, 2000);
 
   if (settings.loadImmediately) triggerLoadStart();
-  if (introStarted) scheduleIntro();
+  if (noIntro) {
+    introHeld = true;
+    if (hasPlaceholders) startCoverRotation();
+    triggerLoadStart();
+    // Finish after construction so the caller's state is set up before the callback runs.
+    queueMicrotask(finishIntro);
+  } else if (introStarted) scheduleIntro();
 
   let maxRatio = 0;
 

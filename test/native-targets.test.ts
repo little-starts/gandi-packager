@@ -70,3 +70,10 @@ it('presents Android options in both locales', () => {
     expect(markup).toContain('com.example.game');
   }
 });
+
+it('offers a None intro unless the host requires one', async () => {
+  const {LoadingScreenOptions} = await import('../packages/ui/src/LoadingScreenOptions');
+  const render = (requireIntro?: boolean) => renderToStaticMarkup(createElement(LoadingScreenOptions, {locale: 'zh', value: {tips: [], tipMode: 'cycle', intro: 'classic', showProgress: true, placeholders: []}, onChange: () => {}, requireIntro}));
+  expect(render()).toContain('不播放开场');
+  expect(render(true)).not.toContain('不播放开场');
+});

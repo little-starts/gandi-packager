@@ -3,7 +3,8 @@ import {PackagerError} from './errors';
 export interface LoadingScreenSettings {
   tips: string[];
   tipMode: 'cycle' | 'random' | 'random-fixed';
-  intro: 'classic' | 'unity';
+  /** 'none' skips the intro: the loading page shows and the project starts loading at once. */
+  intro: 'classic' | 'unity' | 'none';
   showProgress: boolean;
   loadImmediately?: boolean;
   placeholders: Array<string | {type: 'html'; content: string}>;
@@ -69,7 +70,7 @@ export function validateLoadingScreen(value: unknown = defaultLoadingScreen): Lo
   if (Object.keys(input).some(key => !Object.hasOwn(defaultLoadingScreen, key))) fail();
   const result = {...defaultLoadingScreen, ...input} as LoadingScreenSettings;
   if (!Array.isArray(result.tips) || result.tips.length > 64 || result.tips.some(tip => typeof tip !== 'string' || tip.length > 2048) ||
-      !['cycle', 'random', 'random-fixed'].includes(result.tipMode) || !['classic', 'unity'].includes(result.intro) || typeof result.showProgress !== 'boolean' ||
+      !['cycle', 'random', 'random-fixed'].includes(result.tipMode) || !['classic', 'unity', 'none'].includes(result.intro) || typeof result.showProgress !== 'boolean' ||
       typeof result.loadImmediately !== 'boolean' ||
       !Array.isArray(result.placeholders) || result.placeholders.length > 16) fail();
   let bytes = 0;

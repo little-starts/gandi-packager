@@ -137,6 +137,8 @@ export interface PackagerAppProps {
   /** Optional trusted brand artwork/text for built-in intro screens. */
   loadingBrand?: LoadingBrand;
   authoring?: AuthoringExtension;
+  /** Every export must play an intro: hides the 'None' intro choice and rejects it from settings files. */
+  requireIntro?: boolean;
   /**
    * Builds WebView2 .exe and Android APK files. These need a native compiler, so a browser
    * page cannot do it alone. Pass a builder, a URL of a local build service, or false to hide
@@ -171,7 +173,7 @@ function FormatCard({active, disabled, icon, title, tag, detail, note, noteTitle
   </div>;
 }
 
-export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-template/gandi-packager-ios-template.zip', iosTemplateSha256 = '', brand = 'Gandi Packager', runtime: installedRuntime, plugins = [], importPanel, renderImportPanel, exportTargets = [], desktopDistributions = electronDistributions, createDesktopTarget = createElectronTarget, renderAppearanceExtras, legacySettings, loadingBrand, authoring, nativeBuilder = './__native-build'}: PackagerAppProps) {
+export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-template/gandi-packager-ios-template.zip', iosTemplateSha256 = '', brand = 'Gandi Packager', runtime: installedRuntime, plugins = [], importPanel, renderImportPanel, exportTargets = [], desktopDistributions = electronDistributions, createDesktopTarget = createElectronTarget, renderAppearanceExtras, legacySettings, loadingBrand, authoring, nativeBuilder = './__native-build', requireIntro = false}: PackagerAppProps) {
   const [locale, setLocale] = useState<'zh' | 'en'>(() => storedPreference('bp-language') === 'en' ? 'en' : 'zh');
   const [theme, setTheme] = useState(() => storedPreference('bp-theme') || 'dark');
   const t = labels[locale];
@@ -285,7 +287,7 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
     onScroll(); window.addEventListener('scroll', onScroll, {passive: true});
     return () => window.removeEventListener('scroll', onScroll);
   }, [project]);
-  const engine = () => createPackager({runtimes: [installedRuntime], plugins: [...plugins, ...(authoring?.plugins?.(authoringState) || [])], targets: [...exportTargets, ...(builtInWK?[createWKWebViewTarget({settings:desktopSettings,loadShell:async context=>{
+  const engine = () => createPackager({runtimes: [installedRuntime], requireIntro, plugins: [...plugins, ...(authoring?.plugins?.(authoringState) || [])], targets: [...exportTargets, ...(builtInWK?[createWKWebViewTarget({settings:desktopSettings,loadShell:async context=>{
     if(!wkShellFile)return loadWKShell(context);
     if(wkShellFile.size>maximumWKWebViewShellBytes)throw new Error('WKWebView shell ZIP exceeds 64 MiB.');
     return wkwebviewShellFromZIP(new Uint8Array(await wkShellFile.arrayBuffer()),context);
@@ -373,7 +375,9 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
       setAndroidSettings(settings.android || {packageName: '', orientation: 'unspecified', fullscreen: true});
       setIOSSettings(settings.ios || {bundleIdentifier: '', orientation: 'unspecified', fullscreen: true});
       setAudio(settings.audio || {...defaultAudioSettings});
-      setLoadingScreen(settings.loadingScreen || structuredClone(defaultLoadingScreen));
+      const restoredLoading = settings.loadingScreen || structuredClone(defaultLoadingScreen);
+      // A settings file from a packager without this policy may ask for no intro; fall back to the default intro.
+      setLoadingScreen(requireIntro && restoredLoading.intro === 'none' ? {...restoredLoading, intro: defaultLoadingScreen.intro} : restoredLoading);
       setCostumes(settings.costumes || {...defaultCostumeSettings});
       setVirtualControls(settings.virtualControls || {...defaultVirtualControls});
       setPrecompile(!!settings.precompile);
@@ -589,7 +593,7 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
               </>}
               {tab === 'runtime' && <><RuntimeOptions locale={locale} value={options} constraints={constraints} onChange={update}/>
                 <PrecompileOptions locale={locale} value={precompile} supported={supportsPrecompile} compiled={!!project?.analysis.capabilities.includes('precompiled')} onChange={value => {setPrecompile(value); if (value) setOptions(current => ({...current, compiler: true})); setPreview(''); setArtifact(undefined);}}/></>}
-              {tab === 'loading' && <LoadingScreenOptions locale={locale} value={loadingScreen} onChange={value => {setLoadingScreen(value); changed();}}/>}
+              {tab === 'loading' && <LoadingScreenOptions locale={locale} value={loadingScreen} requireIntro={requireIntro} onChange={value => {setLoadingScreen(value); changed();}}/>}
               {tab === 'media' && <>
                 <AudioOptions locale={locale} value={audio} onChange={value => {setAudio(value); changed();}}/>
                 <CostumeOptions locale={locale} value={costumes} onChange={value => {setCostumes(value); changed();}}/>

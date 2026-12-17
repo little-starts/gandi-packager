@@ -2,7 +2,9 @@ import {useState} from 'react';
 import {validateLoadingScreen, maximumLoadingCoverBytes, type LoadingScreenSettings} from '@gandi-packager/core';
 import {Choices, Field, FileButton, Group, Segmented, Toggle} from './controls';
 
-export function LoadingScreenOptions({locale, value, onChange}: {locale: 'zh' | 'en'; value: LoadingScreenSettings; onChange(value: LoadingScreenSettings): void}) {
+export function LoadingScreenOptions({locale, value, onChange, requireIntro = false}: {locale: 'zh' | 'en'; value: LoadingScreenSettings; onChange(value: LoadingScreenSettings): void;
+  /** Host policy: hide the 'none' choice because every export must play an intro. */
+  requireIntro?: boolean}) {
   const zh = locale === 'zh';
   const [error, setError] = useState('');
   async function upload(files: File[]) {
@@ -20,9 +22,10 @@ export function LoadingScreenOptions({locale, value, onChange}: {locale: 'zh' | 
     <Group title={zh ? '开场动画' : 'Intro animation'}>
       <Choices label={zh ? '开场动画' : 'Intro animation'} value={value.intro} onChange={intro => onChange({...value, intro})} options={[
         {value: 'classic', title: zh ? '经典' : 'Classic', detail: zh ? '带品牌标志的开场' : 'Branded intro'},
-        {value: 'unity', title: zh ? '简洁单色' : 'Monochrome', detail: zh ? '黑底，只显示进度' : 'Black background with progress only'}
+        {value: 'unity', title: zh ? '简洁单色' : 'Monochrome', detail: zh ? '黑底，只显示进度' : 'Black background with progress only'},
+        ...(requireIntro ? [] : [{value: 'none' as const, title: zh ? '无' : 'None', detail: zh ? '不播放开场，直接显示加载页' : 'Skip the intro and show the loading page at once'}])
       ]}/>
-      <Toggle label={zh ? '不等待开场动画结束，直接加载' : 'Start loading immediately (do not wait for intro)'} checked={value.loadImmediately === true} onChange={loadImmediately => onChange({...value, loadImmediately})}/>
+      {value.intro !== 'none' && <Toggle label={zh ? '不等待开场动画结束，直接加载' : 'Start loading immediately (do not wait for intro)'} checked={value.loadImmediately === true} onChange={loadImmediately => onChange({...value, loadImmediately})}/>}
     </Group>
     <Group title={zh ? '加载页' : 'Loading page'}>
       <Field label={zh ? '封面' : 'Covers'} hint={covers.length

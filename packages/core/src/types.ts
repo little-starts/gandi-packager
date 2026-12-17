@@ -220,4 +220,9 @@ export interface PackagerConfiguration {
   targets?: ExportTarget[];
   /** Trusted authoring transport used when a project is precompiled outside a browser. */
   authoringCompiler?: AuthoringCompiler;
+  /**
+   * Host policy: every export must play an intro animation. Loading screens that ask for
+   * intro 'none' are rejected, whether they come from the UI, a settings file or the legacy API.
+   */
+  requireIntro?: boolean;
 }

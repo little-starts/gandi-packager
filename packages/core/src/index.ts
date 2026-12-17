@@ -101,6 +101,7 @@ export function createPackager(configuration: PackagerConfiguration) {
       const icon=options.icon===undefined?undefined:validateApplicationIcon(options.icon);
       const audio = validateAudioSettings(options.audio);
       const loadingScreen = validateLoadingScreen(options.loadingScreen);
+      if (configuration.requireIntro && loadingScreen.intro === 'none') throw new PackagerError('INTRO_REQUIRED', 'This packager requires an intro animation. Choose Classic or Monochrome.');
       const loadingBrand = validateLoadingBrand(options.loadingBrand);
       const costumes = validateCostumeSettings(options.costumes);
       if (options.precompile !== undefined && typeof options.precompile !== 'boolean') throw new PackagerError('INVALID_OPTION', 'precompile must be a boolean.');

@@ -35,6 +35,9 @@ button:focus-visible{outline:3px solid var(--accent,#7865e9);outline-offset:2px}
 #player-root[data-show-pause=false] [data-action=pause]{display:none!important}
 .host-loading{--circle-size:145vmax;--circle-start-size:18vmax;--orbit-radius:100vmin;--orbit-exit:120vw;--rotation-duration:8s;--progress-height:10px;--ink:#d8e3e4;position:absolute;inset:0;overflow:hidden;background:#2c2c36;color:var(--ink);pointer-events:none;user-select:none;-webkit-user-select:none}
 .host-loading.intro-unity{background:#000}
+/* No intro: no logo or splash, only the loading page (covers, tips, progress) from the first frame. */
+.host-loading.intro-none .loading-intro{display:none}
+.host-loading.intro-none .loading-footer{opacity:1;animation:none}
 .host-loading[data-intro-started=false] .loading-intro,.host-loading[data-intro-started=false] .loading-light-circle,.host-loading[data-intro-started=false] .loading-brand-logo,.host-loading[data-intro-started=false] .loading-brand-wordmark,.host-loading[data-intro-started=false] .loading-brand-link a,.host-loading[data-intro-started=false] .loading-link-arrow,.host-loading[data-intro-started=false] .loading-unity-splash,.host-loading[data-intro-started=false]:not([data-load-immediately=true]) .loading-footer{opacity:0!important;animation:none!important}
 .host-loading[data-load-immediately=true] .loading-footer{opacity:1;animation:none}
 .host-loading[data-hide-progress=true] .loading-container,.host-loading[data-hide-progress=true] .loading-percent{display:none!important}
