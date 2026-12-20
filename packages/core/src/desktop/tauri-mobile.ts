@@ -61,8 +61,8 @@ export function createTauriMobileTarget(options: TauriMobileOptions): ExportTarg
     onProgress?.({phase: 'export', completed: 1, total: 2});
     if (android) {
       if (icon) {
-        const path = Object.keys(files).find(p => p.endsWith('/gandi_icon.png'));
-        if (!path) throw new PackagerError('TAURI_TEMPLATE', 'Missing Android launcher icon.');
+        const path = new TextDecoder().decode(files['assets/gandi-icon-path.txt']);
+        if (!path.startsWith('res/') || !path.endsWith('.png') || !files[path]) throw new PackagerError('TAURI_TEMPLATE', 'Missing Android launcher icon.');
         files[path] = encodeIconPNG(squareIcon(icon, 192));
       }
       if (!options.signingKey) warnings.push('Temporary signing key. Uninstall before installing a different build.');

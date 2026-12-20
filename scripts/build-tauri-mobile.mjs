@@ -3,7 +3,7 @@ import {copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 
 import {createRequire} from 'node:module';
 import {join, relative as relativePath, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {zipSync} from 'fflate';
+import {unzipSync, zipSync} from 'fflate';
 
 const platform = process.argv[2];
 if (!['android', 'ios'].includes(platform)) throw Error('Expected android or ios');
@@ -36,7 +36,19 @@ if (platform === 'android') {
     .replace(/@string\/(app_name|main_activity_title)/g, 'GandiTemplateLabel')
     .replace('android:name=".MainActivity"', 'android:name="org.gandipackager.player.MainActivity" android:screenOrientation="unspecified"'));
   tauri('build', '--ci', '--apk', '--target', 'aarch64');
-  copyFileSync(find(`${app}/build/outputs/apk`, /release\/.*-unsigned\.apk$/), `${output}/player.apk`);
+  const apk = find(`${app}/build/outputs/apk`, /release\/.*-unsigned\.apk$/);
+  // Release builds shorten resource paths. Resolve the launcher by its compiled ID.
+  const aapt = join(process.env.ANDROID_HOME, 'build-tools', '36.0.0', process.platform === 'win32' ? 'aapt2.exe' : 'aapt2');
+  const dump = (...args) => execFileSync(aapt, ['dump', ...args], {encoding: 'utf8', maxBuffer: 32 * 1024 * 1024});
+  const xml = dump('xmltree', apk, '--file', 'AndroidManifest.xml');
+  const iconId = xml.match(/:icon\(0x01010002\)=@(0x[\da-f]+)/i)?.[1];
+  const resources = dump('resources', apk).split(/^\s*resource /m);
+  const icon = resources.find(line => line.startsWith(iconId + ' '))?.match(/\(file\) (res\/\S+\.png)\b/)?.[1];
+  const files = unzipSync(readFileSync(apk));
+  if (!icon || !files[icon]) throw Error(`Missing launcher resource ${iconId}: ${xml.split('\n').filter(s => s.includes(':icon('))}`);
+  console.log(`Launcher ${iconId}: ${icon}`);
+  files['assets/gandi-icon-path.txt'] = new TextEncoder().encode(icon);
+  writeFileSync(`${output}/player.apk`, zipSync(files));
 } else {
   tauri('build', '--ci', '--no-sign', '--archive-only');
   const app = resolve(find('gen/apple', /\.xcarchive\/Products\/Applications\/[^/]+\.app$/));

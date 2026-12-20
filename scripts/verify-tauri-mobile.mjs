@@ -27,6 +27,8 @@ const run = (cmd, ...args) => execFileSync(cmd, args, {cwd, encoding: 'utf8'});
 try {
   writeFileSync(join(cwd, result.filename), result.data);
   if (android) {
+    const icon = new TextDecoder().decode(bundle['assets/gandi-icon-path.txt']);
+    assert.equal(new DataView(bundle[icon].buffer, bundle[icon].byteOffset).getUint32(16), 192);
     assert.match(run('apksigner', 'verify', '--verbose', result.filename), /v2 scheme .*: true/);
     run('zipalign', '-c', '-P', '16', '4', result.filename);
     const xml = run('aapt2', 'dump', 'xmltree', result.filename, '--file', 'AndroidManifest.xml');
