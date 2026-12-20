@@ -216,7 +216,8 @@ const mountGame = () => {
   if (gameMounted) return;
   gameMounted = true;
   if (config.gameFile) {
-    const gameURL = gameFrameURL(location.origin);
+    // WebKit can report an opaque origin for a registered app protocol.
+    const gameURL = gameFrameURL(location.href === 'gandi://localhost/index.html' ? 'gandi://localhost' : location.origin);
     if (gameURL) game.src = gameURL;
     else displayState('error', 'This page must run inside the packaged application.');
   } else {

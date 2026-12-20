@@ -7,6 +7,7 @@ import {createPackager, defaultPlayerOptions, defaultPresentation, maximumSettin
 const icon = validateApplicationIcon(new Uint8Array(readFileSync(new URL('./fixtures/application-icon.png', import.meta.url))));
 const settings = (): PackagerSettings => ({player: {...defaultPlayerOptions, title: '配置 <script> & 🎮', framerate: 0, maxClones: 'unlimited', compiler: true, warpTimer: true, fencing: true, showControls: false, showPauseButton: false},
   target: 'zip-one-asset', desktop: {packageName: 'Settings-game', version: '2.3.4', versionCode:42, windowMode: 'maximize', windowControls: 'frameless', escapeBehavior: 'nothing'},
+  tauriIdentifier: 'org.example.settings',
   presentation: {...structuredClone(defaultPresentation), name: 'Custom theme'},
   icon: {...icon, name: '图标.png'}});
 
@@ -30,6 +31,7 @@ it('uses only the trusted installed targets and runtime restrictions, without si
 
 it.each([
   (value: any) => {value.version = 2;},
+  (value: any) => {value.tauriIdentifier = {path: 'not a string'};},
   (value: any) => {value.session = {token: 'synthetic'};},
   (value: any) => {value.player.runtimeURL = 'https://example.invalid/script.js';},
   (value: any) => {value.desktop.provider = 'throw Error(1)';},

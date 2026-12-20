@@ -1,0 +1,43 @@
+name: Tauri Windows templates
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  template:
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            machine: 0x8664
+          - arch: arm64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            machine: 0xaa64
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: native/tauri
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo test --locked --release --target ${{ matrix.target }}
+      - run: cargo build --locked --release --target ${{ matrix.target }}
+      - name: Verify machine and record template digest
+        run: |
+          $file = 'target/${{ matrix.target }}/release/gandi-player.exe'
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $file))
+          $pe = [BitConverter]::ToInt32($bytes, 60)
+          if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne ${{ matrix.machine }}) { throw 'Wrong architecture' }
+          (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content "$file.sha256" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tauri-win-${{ matrix.arch }}
+          path: |
+            native/tauri/target/${{ matrix.target }}/release/gandi-player.exe
+            native/tauri/target/${{ matrix.target }}/release/gandi-player.exe.sha256
+          if-no-files-found: error

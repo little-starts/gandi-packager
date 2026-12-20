@@ -114,3 +114,8 @@ function fail(error:unknown) {
   parent.postMessage({type:'block-resources-error',message},'*');
 }
 void start().catch(fail);
+if (window !== window.top && (location.origin === 'https://gandigame.localhost' || location.href === 'gandigame://localhost/game.html')) {
+  addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.defaultPrevented) window.parent.postMessage('gandi-tauri-escape', location.protocol === 'https:' ? 'https://gandi.localhost' : '*');
+  });
+}

@@ -8,6 +8,8 @@ import {createPackager, createWKWebViewTarget, defaultPlayerOptions, parsePackag
   sha256, validateWKWebViewShell, wkwebviewShellFromURL, wkwebviewShellFromZIP, type RuntimeBundle, type WKWebViewShell} from '../packages/core/src';
 import {universalMachO, validateUniversalExecutable} from '../packages/core/src/desktop/macho';
 import {WKWebViewOptions} from '../packages/ui/src/WKWebViewOptions';
+import {createTauriTarget, tauriMacTargetId, validateApplicationIcon} from '../packages/core/src';
+import {permissions} from '../packages/core/src/desktop/zip-metadata';
 
 const encode = (value: string) => new TextEncoder().encode(value);
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
@@ -35,6 +37,34 @@ async function fixture() {
   const prepared = await api.prepare(await api.inspect(encode(JSON.stringify({targets: [{isStage: true}]}))), {player: {title: "A & 'B"}});
   return {shell, prepared, runtime};
 }
+
+it('keeps the Universal Tauri binary intact and puts the site and config in bundle resources', async () => {
+  const {shell, prepared} = await fixture();
+  const options = {architecture: 'universal' as const, sha256: shell.manifest.sha256, loadShell: async () => shell.data,
+    settings: {version: '2.3.4-beta', windowMode: 'fullscreen' as const}, identifier: 'example.game'};
+  const target = createTauriTarget(options);
+  expect(target.id).toBe(tauriMacTargetId);
+  const icon = validateApplicationIcon(new Uint8Array(readFileSync(new URL('./fixtures/application-icon.png', import.meta.url))));
+  const result = await target.export({...prepared, icon}, {});
+  const root = "A & 'B.app/Contents/", executable = root + 'MacOS/gandi-player';
+  const files = unzipSync(result.data), resources = root + 'Resources/';
+  expect(result.filename).toBe("A & 'B-mac-universal.zip");
+  expect(files[executable]).toEqual(shell.data);
+  expect(permissions(result.data).get(executable)!.attrs >>> 16).toBe(0o100755);
+  const plist = decode(files[root + 'Info.plist']);
+  expect(plist).toContain('A &amp;');
+  expect(plist).toContain('<string>2.3.4</string>');
+  const identifier = await sha256(encode(options.identifier));
+  expect(plist).toContain('org.gandipackager.tauri.' + identifier.slice(0,32));
+  expect(decode(files[resources + 'application.icns'].slice(0,4))).toBe('icns');
+  expect(JSON.parse(decode(files[resources + 'app.json']))).toMatchObject({identifier, windowMode: 'fullscreen'});
+  const site = unzipSync(files[resources + 'game.zip']);
+  expect(decode(site['index.html'])).toContain(identifier);
+  expect(decode(site['game.html'])).toContain('gandi-packager-config');
+  const invalid = thin(0x01000007);
+  const wrong = createTauriTarget({...options, sha256: await sha256(invalid), loadShell: async () => invalid});
+  await expect(wrong.export(prepared, {})).rejects.toMatchObject({code: 'MACHO_LAYOUT'});
+});
 
 it('exports a Universal WKWebView bundle with the existing host and opaque game sandbox', async () => {
   const {shell, prepared, runtime} = await fixture();

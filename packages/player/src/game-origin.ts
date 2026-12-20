@@ -1,6 +1,8 @@
 /** Fixed host-origin to game-origin mapping. Unknown origins never fall back to srcdoc. */
 const gameOrigins: Record<string, string> = {
   'project://local': 'project://game',
+  'https://gandi.localhost': 'https://gandigame.localhost',
+  'gandi://localhost': 'gandigame://localhost',
   'https://project.gandipackager.invalid': 'https://gandipackager-game.invalid'
 };
 

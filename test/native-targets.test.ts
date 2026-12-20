@@ -5,6 +5,8 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {createAndroidTarget, createPackager, createWebView2Target, defaultPlayerOptions, parsePackagerSettings, serializePackagerSettings,
   validateAndroidSettings, webview2TargetId, androidTargetId, type NativeBuildRequest, type RuntimeBundle} from '../packages/core/src';
 import {AndroidOptions} from '../packages/ui/src/AndroidOptions';
+import {createTauriTarget, sha256} from '../packages/core/src';
+import {permissions} from '../packages/core/src/desktop/zip-metadata';
 
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 const runtime = async (): Promise<RuntimeBundle> => {
@@ -76,4 +78,67 @@ it('offers a None intro unless the host requires one', async () => {
   const render = (requireIntro?: boolean) => renderToStaticMarkup(createElement(LoadingScreenOptions, {locale: 'zh', value: {tips: [], tipMode: 'cycle', intro: 'classic', showProgress: true, placeholders: []}, onChange: () => {}, requireIntro}));
   expect(render()).toContain('不播放开场');
   expect(render(true)).not.toContain('不播放开场');
+});
+it.each(['x64','arm64'] as const)('assembles a pinned %s template with an independently readable site, config and v1 footer', async architecture => {
+  const shell = new Uint8Array(128);
+  shell.set([77,90]); shell[60] = 64;
+  shell.set([80,69,0,0,100,architecture === 'arm64' ? 170 : 134], 64); shell.set([11,2], 88);
+  const options = {architecture, sha256: await sha256(shell), loadShell: async () => shell, identifier: 'org.example.test',
+    plugins: [{id: 'sample', transformSite(files: Record<string, Uint8Array>) {files['extra.txt'] = encode('hook');}}]};
+  const target = createTauriTarget(options);
+  const engine = createPackager({runtimes: [{id: 'gandi3', load: runtime}], targets: [target]});
+  const prepared = await engine.prepare(await engine.inspect(project), {player: {title: '测试作品'}});
+  const {data, filename} = await engine.export(prepared, target.id);
+  expect(filename).toBe(architecture === 'arm64' ? '测试作品-arm64.exe' : '测试作品.exe');
+  const wrong = createTauriTarget({...options, architecture: architecture === 'x64' ? 'arm64' : 'x64'});
+  await expect(wrong.export(prepared, {})).rejects.toMatchObject({code: 'TAURI_TEMPLATE'});
+  expect(data.slice(0, shell.length)).toEqual(shell);
+  const footer = new DataView(data.buffer, data.length - 32);
+  const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+  expect(decode(data.slice(-32,-24))).toBe('GANDIPKG');
+  expect(footer.getBigUint64(8,true)).toBe(1n);
+  const configStart = data.length - 32 - Number(footer.getBigUint64(24,true));
+  expect(configStart - Number(footer.getBigUint64(16,true))).toBe(shell.length);
+  const config = JSON.parse(decode(data.slice(configStart,-32)));
+  const files = unzipSync(data.slice(shell.length,configStart));
+  expect(config.identifier).toBe(await sha256(new TextEncoder().encode(options.identifier)));
+  expect(decode(files['index.html'])).toContain(config.identifier);
+  expect(decode(files['game.html'])).toContain('gandi-packager-config');
+  expect(files['extra.txt']).toEqual(encode('hook'));
+  shell[100]++;
+  await expect(engine.export(prepared, target.id)).rejects.toMatchObject({code:'TAURI_TEMPLATE'});
+});
+it.each(['x64','arm64'] as const)('preserves the Linux %s executable mode and embedded ZIP, rejects mismatched ELF', async architecture => {
+  const shell = new Uint8Array(128), header = new DataView(shell.buffer);
+  shell.set([127,69,76,70,2,1,1]);
+  header.setUint16(16,3,true);
+  header.setUint16(18,architecture === 'x64' ? 62 : 183,true);
+  header.setBigUint64(24,120n,true);
+  header.setBigUint64(32,64n,true);
+  header.setUint16(52,64,true);
+  header.setUint16(54,56,true);
+  header.setUint16(56,1,true);
+  header.setUint32(64,1,true);
+  header.setUint32(68,5,true);
+  header.setBigUint64(96,128n,true);
+  const options = {platform: 'linux' as const, architecture, sha256: await sha256(shell), loadShell: async () => shell};
+  const target = createTauriTarget(options);
+  const engine = createPackager({runtimes: [{id: 'gandi3', load: runtime}], targets: [target]});
+  const prepared = await engine.prepare(await engine.inspect(project), {player: {title: '星球'}});
+  const artifact = await engine.export(prepared, `tauri-linux-${architecture}`);
+  const name = `星球-linux-${architecture}`;
+  expect(artifact.filename).toBe(name + '.zip');
+  expect(permissions(artifact.data).get(name)!.attrs >>> 16).toBe(0o100755);
+  const files = unzipSync(artifact.data);
+  expect(Object.keys(files)).toEqual([name]);
+  const elf = files[name], footer = new DataView(elf.buffer, elf.byteOffset + elf.length - 32);
+  expect(elf.slice(0,shell.length)).toEqual(shell);
+  expect(new TextDecoder().decode(elf.slice(-32,-24))).toBe('GANDIPKG');
+  const end = elf.length - 32 - Number(footer.getBigUint64(24,true));
+  const site = unzipSync(elf.slice(end - Number(footer.getBigUint64(16,true)), end));
+  expect(Object.keys(site)).toEqual(expect.arrayContaining(['game.html','index.html','runtime.js']));
+  const wrong = createTauriTarget({...options, architecture: architecture === 'arm64' ? 'x64' : 'arm64'});
+  await expect(wrong.export(prepared, {})).rejects.toMatchObject({code: 'TAURI_TEMPLATE'});
+  header.setUint32(68,4,true);
+  await expect(createTauriTarget({...options, sha256: await sha256(shell)}).export(prepared, {})).rejects.toMatchObject({code: 'TAURI_TEMPLATE'});
 });

@@ -289,12 +289,12 @@ export function iosTemplateFromURL(url: string, request: typeof fetch = fetch): 
 // ---------------------------------------------------------------------------
 // Export
 
-const iconSizes = [
+export const iconSizes = [
   {name: 'AppIcon60x60@2x.png', size: 120}, {name: 'AppIcon60x60@3x.png', size: 180},
   {name: 'AppIcon76x76@2x~ipad.png', size: 152}, {name: 'AppIcon83.5x83.5@2x~ipad.png', size: 167}
 ] as const;
 
-function orientations(orientation: Required<IOSSettings>['orientation'], pad: boolean): string[] {
+export function orientations(orientation: Required<IOSSettings>['orientation'], pad: boolean): string[] {
   const landscape = ['UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight'];
   if (orientation === 'landscape') return landscape;
   if (orientation === 'portrait') return pad ? ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationPortraitUpsideDown'] : ['UIInterfaceOrientationPortrait'];

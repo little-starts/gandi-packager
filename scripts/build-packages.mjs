@@ -164,7 +164,7 @@ async function buildAllPackages() {
         formats: ['es', 'cjs'],
         fileName: (format, entry) => `${entry}.${format === 'es' ? 'js' : 'cjs'}`,
       },
-      rollupOptions: {external: ['fflate', 'parse5']},
+      rollupOptions: {external: ['fflate', 'parse5', 'node-forge']},
     },
   });
   await buildNodeEntries();

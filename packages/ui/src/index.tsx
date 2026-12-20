@@ -1,10 +1,12 @@
 import {WKWebViewOptions} from './WKWebViewOptions';
+import {createTauriTarget, tauriTargetId, tauriArm64TargetId, tauriMacTargetId, tauriLinuxTargetId, tauriLinuxArm64TargetId, type TauriTargetOptions} from '@gandi-packager/core';
 import {createWKWebViewTarget, wkwebviewTargetId, wkwebviewShellFromURL, wkwebviewShellFromZIP, maximumWKWebViewShellBytes, type WKWebViewShellLoader} from '@gandi-packager/core';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {createPackager, defaultPlayerOptions, projectPlayerOptions, validatePresentation, type Presentation, type ExportTarget, type InspectedProject, type PackagerPlugin, type PlayerOptions, type PlayerOptionConstraints, type RuntimeAdapter, type ProjectSource} from '@gandi-packager/core';
 import {createElectronTarget, electronDistributions, validateElectronSettings, type ElectronTargetDistribution, type ElectronTargetOptions, type ElectronSettings, type ProgressEvent} from '@gandi-packager/core';
 import {createWebView2Target, createAndroidTarget, validateAndroidSettings, webview2TargetId, androidTargetId, type AndroidSettings, type NativeBuilder, type NativeTargetId} from '@gandi-packager/core';
 import {AndroidOptions} from './AndroidOptions';
+import {createTauriMobileTarget, type AndroidSigningKey} from '@gandi-packager/core';
 import {IOSOptions} from './IOSOptions';
 import {createIOSTarget, iosTargetId, iosTemplateFromURL, maximumIOSTemplateBytes, validateIOSSettings, type IOSSettings, type IOSTemplateLoader} from '@gandi-packager/core';
 import {createNativeBuildClient, type NativeStatus} from './native-client';
@@ -113,6 +115,11 @@ const labels = {
 export interface PackagerAppProps {
   /** Trusted installed native shell; never sourced from game or theme data. */
   wkwebviewShell?: WKWebViewShellLoader;
+  tauriShell?: Pick<TauriTargetOptions, 'loadShell' | 'sha256'>;
+  tauriMobileShells?: Partial<Record<'android' | 'ios', Pick<TauriTargetOptions, 'loadShell' | 'sha256'>>>;
+  tauriArm64Shell?: Pick<TauriTargetOptions, 'loadShell' | 'sha256'>;
+  tauriMacShell?: Pick<TauriTargetOptions, 'loadShell' | 'sha256'>;
+  tauriLinuxShells?: Partial<Record<'x64' | 'arm64', Pick<TauriTargetOptions, 'loadShell' | 'sha256'>>>;
   /**
    * Trusted default iOS template archive (unsigned WKWebView shell built on macOS CI).
    * A loader, a URL, or false to hide the iOS target. Default: ./native/ios-template/gandi-packager-ios-template.zip.
@@ -173,7 +180,7 @@ function FormatCard({active, disabled, icon, title, tag, detail, note, noteTitle
   </div>;
 }
 
-export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-template/gandi-packager-ios-template.zip', iosTemplateSha256 = '', brand = 'Gandi Packager', runtime: installedRuntime, plugins = [], importPanel, renderImportPanel, exportTargets = [], desktopDistributions = electronDistributions, createDesktopTarget = createElectronTarget, renderAppearanceExtras, legacySettings, loadingBrand, authoring, nativeBuilder = './__native-build', requireIntro = false}: PackagerAppProps) {
+export function PackagerApp({tauriMobileShells, tauriShell, tauriArm64Shell, tauriMacShell, tauriLinuxShells, wkwebviewShell, iosTemplate = './native/ios-template/gandi-packager-ios-template.zip', iosTemplateSha256 = '', brand = 'Gandi Packager', runtime: installedRuntime, plugins = [], importPanel, renderImportPanel, exportTargets = [], desktopDistributions = electronDistributions, createDesktopTarget = createElectronTarget, renderAppearanceExtras, legacySettings, loadingBrand, authoring, nativeBuilder = './__native-build', requireIntro = false}: PackagerAppProps) {
   const [locale, setLocale] = useState<'zh' | 'en'>(() => storedPreference('bp-language') === 'en' ? 'en' : 'zh');
   const [theme, setTheme] = useState(() => storedPreference('bp-theme') || 'dark');
   const t = labels[locale];
@@ -188,6 +195,7 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
   const [costumes, setCostumes] = useState<CostumeSettings>({...defaultCostumeSettings});
   const [virtualControls, setVirtualControls] = useState<VirtualControlsSettings>({...defaultVirtualControls});
   const [target, setTarget] = useState('html');
+  const [tauriIdentifier, setTauriIdentifier] = useState('');
   const [desktopSettings, setDesktopSettings] = useState<ElectronSettings>({version:'1.0.0',windowMode:'window',windowControls:'default',escapeBehavior:'unfullscreen-only'});
   const [desktopFiles, setDesktopFiles] = useState<Record<string,File | undefined>>({});
   const [androidSettings, setAndroidSettings] = useState<AndroidSettings>({packageName: '', orientation: 'unspecified', fullscreen: true});
@@ -199,7 +207,23 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
   const builtInNative = (id: NativeTargetId) => nativeBuilder !== false && !exportTargets.some(item => item.id === id);
   const nativeState = (id: NativeTargetId) => nativeStatus?.find(item => item.target === id);
   const selectedWebView2 = builtInNative(webview2TargetId) && target === webview2TargetId;
-  const selectedAndroid = builtInNative(androidTargetId) && target === androidTargetId;
+  const tauri = ([
+    {id: tauriTargetId, platform: 'win32', architecture: 'x64', shell: tauriShell},
+    {id: tauriArm64TargetId, platform: 'win32', architecture: 'arm64', shell: tauriArm64Shell},
+    {id: tauriLinuxTargetId, platform: 'linux', architecture: 'x64', shell: tauriLinuxShells?.x64},
+    {id: tauriLinuxArm64TargetId, platform: 'linux', architecture: 'arm64', shell: tauriLinuxShells?.arm64},
+    {id: tauriMacTargetId, platform: 'darwin', architecture: 'universal', shell: tauriMacShell}
+  ] as const).flatMap(({shell, ...item}) => shell && !exportTargets.some(custom => custom.id === item.id) ? [{...item, shell}] : []);
+  const selectedTauri = tauri.find(item => item.id === target);
+  const selectedMac = selectedTauri?.id === tauriMacTargetId;
+  const selectedLinux = selectedTauri?.platform === 'linux';
+  const [signingKey, setSigningKey] = useState<AndroidSigningKey>();
+  const mobile = (['android', 'ios'] as const).flatMap(platform => {
+    const shell = tauriMobileShells?.[platform], id = `tauri-${platform}-arm64`;
+    return shell && !exportTargets.some(item => item.id === id) ? [{platform, id, shell}] : [];
+  });
+  const selectedMobile = mobile.find(item => item.id === target)?.platform;
+  const selectedAndroid = selectedMobile === 'android' || builtInNative(androidTargetId) && target === androidTargetId;
   const [loadDesktop] = useState(() => createDesktopSource());
   const builtInDesktop = desktopDistributions.filter(item => !exportTargets.some(target => target.id === item.id));
   const selectedDesktop = builtInDesktop.find(item => item.id === target);
@@ -207,7 +231,7 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
   const selectedWK = builtInWK && target===wkwebviewTargetId;
   const [wkShellFile,setWKShellFile]=useState<File>();
   const builtInIOS = iosTemplate !== false && !exportTargets.some(item => item.id === iosTargetId);
-  const selectedIOS = builtInIOS && target === iosTargetId;
+  const selectedIOS = selectedMobile === 'ios' || builtInIOS && target === iosTargetId;
   const [iosSettings, setIOSSettings] = useState<IOSSettings>({bundleIdentifier: '', orientation: 'unspecified', fullscreen: true});
   const [iosFile, setIOSFile] = useState<File>();
   const [iosURL, setIOSURL] = useState('');
@@ -287,7 +311,12 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
     onScroll(); window.addEventListener('scroll', onScroll, {passive: true});
     return () => window.removeEventListener('scroll', onScroll);
   }, [project]);
-  const engine = () => createPackager({runtimes: [installedRuntime], requireIntro, plugins: [...plugins, ...(authoring?.plugins?.(authoringState) || [])], targets: [...exportTargets, ...(builtInWK?[createWKWebViewTarget({settings:desktopSettings,loadShell:async context=>{
+  const engine = () => {
+    const activePlugins = [...plugins, ...(authoring?.plugins?.(authoringState) || [])];
+    return createPackager({runtimes: [installedRuntime], requireIntro, plugins: activePlugins, targets: [...exportTargets,
+    ...tauri.map(({shell, architecture, platform}) => createTauriTarget({...shell, platform, architecture, identifier: tauriIdentifier, settings: desktopSettings, plugins: activePlugins})),
+    ...mobile.map(({platform, shell}) => createTauriMobileTarget({...shell, platform, settings: desktopSettings, android: androidSettings, ios: iosSettings, signingKey, plugins: activePlugins})),
+    ...(builtInWK?[createWKWebViewTarget({settings:desktopSettings,loadShell:async context=>{
     if(!wkShellFile)return loadWKShell(context);
     if(wkShellFile.size>maximumWKWebViewShellBytes)throw new Error('WKWebView shell ZIP exceeds 64 MiB.');
     return wkwebviewShellFromZIP(new Uint8Array(await wkShellFile.arrayBuffer()),context);
@@ -308,6 +337,7 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
     if (!loadDefaultIOS) throw new Error('No iOS template is installed. Choose the template ZIP from the GitHub Actions build.');
     return loadDefaultIOS(context);
   }})] : [])]});
+  };
   /** Any change to what gets packaged invalidates the preview and the last download. */
   const changed = () => {if (preview) setPreviewStale(true); setArtifact(undefined);};
   const update = <K extends keyof PlayerOptions>(key: K, value: PlayerOptions[K]) => { setOptions(current => ({...current, [key]: value})); changed(); };
@@ -351,6 +381,7 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
       pending.signal.throwIfAborted();
       if(controller.current!==pending)return;
       setProject(inspected); setFilename(source.name);
+      setTauriIdentifier('');
       setAuthoringState(nextAuthoringState);
       setOptions(projectPlayerOptions(inspected.json, title || source.name.replace(/\.[^.]+$/, '')));
       setPreview(''); setPreviewStale(false); setArtifact(undefined);
@@ -362,7 +393,7 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
     } finally { finish(pending); }
   };
   const loadFile = (file: File) => importProject(file);
-  const settingsConstraints = () => ({targets: ['html', 'zip', 'zip-one-asset', ...(builtInWK?[wkwebviewTargetId]:[]), ...builtInDesktop.map(item => item.id), ...(builtInNative(webview2TargetId) ? [webview2TargetId] : []), ...(builtInNative(androidTargetId) ? [androidTargetId] : []), ...(builtInIOS ? [iosTargetId] : []), ...exportTargets.map(item => item.id)], player: constraints, precompile: supportsPrecompile, legacy: legacySettings});
+  const settingsConstraints = () => ({targets: ['html', 'zip', 'zip-one-asset', ...mobile.map(item => item.id), ...tauri.map(item => item.id), ...(builtInWK?[wkwebviewTargetId]:[]), ...builtInDesktop.map(item => item.id), ...(builtInNative(webview2TargetId) ? [webview2TargetId] : []), ...(builtInNative(androidTargetId) ? [androidTargetId] : []), ...(builtInIOS ? [iosTargetId] : []), ...exportTargets.map(item => item.id)], player: constraints, precompile: supportsPrecompile, legacy: legacySettings});
   const restoreSettings = async (file: File) => {
     const pending = begin('settings');
     try {
@@ -372,6 +403,7 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
       const {settings} = restored;
       if (controller.current !== pending) return;
       setOptions(settings.player); setDesktopSettings(settings.desktop); setTarget(settings.target);
+      setTauriIdentifier(settings.tauriIdentifier ?? '');
       setAndroidSettings(settings.android || {packageName: '', orientation: 'unspecified', fullscreen: true});
       setIOSSettings(settings.ios || {bundleIdentifier: '', orientation: 'unspecified', fullscreen: true});
       setAudio(settings.audio || {...defaultAudioSettings});
@@ -402,7 +434,7 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
     setWarnings([]);
     if (!forPreview) setArtifact(undefined);
     try {
-      if (!forPreview && (selectedDesktop || selectedWK || selectedWebView2 || selectedAndroid || selectedIOS)) validateElectronSettings({...desktopSettings,packageName:desktopSettings.packageName || options.title});
+      if (!forPreview && (selectedDesktop || selectedWK || selectedWebView2 || selectedTauri || selectedAndroid || selectedIOS)) validateElectronSettings({...desktopSettings,packageName:desktopSettings.packageName || options.title});
       if (!forPreview && selectedAndroid) validateAndroidSettings(androidSettings);
       if (!forPreview && selectedIOS) validateIOSSettings(iosSettings);
       const api = engine();
@@ -467,6 +499,10 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
     if (target === 'zip-one-asset') return [zh ? 'ZIP · 单资源' : 'ZIP · single asset', t.zipOne];
     if (selectedWK) return ['macOS · WKWebView', 'Universal (Intel + Apple Silicon)'];
     if (selectedWebView2) return ['Windows · WebView2', t.webview2];
+    if (selectedMac) return ['macOS · Tauri 2', 'Universal · APP ZIP'];
+    if (selectedLinux) return ['Linux · Tauri 2', `${selectedTauri.architecture} · ELF ZIP`];
+    if (selectedTauri) return ['Windows · Tauri 2', `${selectedTauri.architecture} · EXE`];
+    if (selectedMobile) return [selectedAndroid ? 'Android · Tauri 2' : 'iOS · Tauri 2', selectedAndroid ? 'ARM64 · APK' : t.ios];
     if (selectedAndroid) return ['Android', t.android];
     if (selectedIOS) return ['iOS · .ipa', t.ios];
     if (selectedDesktop) return [platformName[selectedDesktop.platform], `${t.electron} · ${archLabel(selectedDesktop)}`];
@@ -616,7 +652,7 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
                 setAuthoringState(value); changed(); setWarnings([]);
               }})}
               {tab === 'presets' && <SettingsTransfer locale={locale} disabled={busy || checkingRuntime} onImport={file => void restoreSettings(file)} onError={setError}
-                serialize={() => writeAuthoringSettings({player: options, target, desktop: desktopSettings, ...(precompile ? {precompile: true} : {}), ...(androidSettings.packageName || androidSettings.orientation !== 'unspecified' || androidSettings.fullscreen === false ? {android: androidSettings} : {}), ...(iosSettings.bundleIdentifier || iosSettings.orientation !== 'unspecified' || iosSettings.fullscreen === false ? {ios: iosSettings} : {}), presentation, icon, virtualControls, loadingScreen, ...(costumes.bake || costumes.scale !== 2 || costumes.preload ? {costumes} : {}), ...(audio.enabled || audio.sampleRate !== 48000 ? {audio} : {})}, authoringState, settingsConstraints(), authoring)}/>}
+                serialize={() => writeAuthoringSettings({player: options, target, desktop: desktopSettings, ...(tauriIdentifier ? {tauriIdentifier} : {}), ...(precompile ? {precompile: true} : {}), ...(androidSettings.packageName || androidSettings.orientation !== 'unspecified' || androidSettings.fullscreen === false ? {android: androidSettings} : {}), ...(iosSettings.bundleIdentifier || iosSettings.orientation !== 'unspecified' || iosSettings.fullscreen === false ? {ios: iosSettings} : {}), presentation, icon, virtualControls, loadingScreen, ...(costumes.bake || costumes.scale !== 2 || costumes.preload ? {costumes} : {}), ...(audio.enabled || audio.sampleRate !== 48000 ? {audio} : {})}, authoringState, settingsConstraints(), authoring)}/>}
               {task === 'settings' || (status === t.restored && !busy) ? <p className="gp-status" role="status">{status}</p> : null}
             </fieldset>
           </div>
@@ -665,7 +701,7 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
               <FormatCard active={target === 'zip'} icon="zip" title="ZIP" detail={t.zip} onSelect={() => setTarget('zip')}/>
               <FormatCard active={target === 'zip-one-asset'} icon="zip" title={zh ? 'ZIP · 单资源' : 'ZIP · single asset'} detail={t.zipOne} onSelect={() => setTarget('zip-one-asset')}/>
             </div>
-            {(platforms.length > 0 || builtInNative(webview2TargetId)) && <>
+            {(platforms.length > 0 || builtInNative(webview2TargetId) || tauri.length > 0) && <>
               <h3 className="gp-group-title">{t.desktop}</h3>
               <div className="gp-fmts gp-fmts-2" role="radiogroup" aria-label={t.desktop}>
                 {platforms.map(({platform, items, wk}) => {
@@ -687,13 +723,29 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
                     tag={t.singleExe} detail={native.available ? t.webview2 : native.checking ? t.nativeChecking : t.nativeUnavailable} note={!native.available && !native.checking ? native.reason : undefined} noteTitle={native.detail}
                     onSelect={() => setTarget(webview2TargetId)}/>];
                 })}
+                {(['win32', 'linux'] as const).map(platform => {
+                  const items = tauri.filter(item => item.platform === platform);
+                  if (!items.length) return null;
+                  const id = items.find(item => item.id === target)?.id ?? items[0].id;
+                  return <FormatCard key={`tauri-${platform}`} active={target === id} icon={platformIcon[platform]} title={`${platformName[platform]} · Tauri 2`} tag={platform === 'linux' ? 'ELF ZIP' : t.singleExe}
+                    detail={zh ? '浏览器本地组装（实验性）' : 'In-browser assembly (experimental)'} onSelect={() => setTarget(id)}>
+                    <select className="gp-field gp-arch" aria-label={`${platformName[platform]} Tauri ${t.architecture}`} value={id} onChange={event => {setTarget(event.target.value); setArtifact(undefined);}}>
+                      {items.map(item => <option key={item.id} value={item.id}>{item.architecture === 'arm64' ? 'ARM64' : 'x64'}</option>)}
+                    </select>
+                  </FormatCard>;
+                })}
+                {tauri.some(item => item.id === tauriMacTargetId) && <FormatCard active={selectedMac} icon="apple" title="macOS · Tauri 2" tag="Universal"
+                  detail={zh ? 'Intel 与 Apple Silicon · APP 压缩包（实验性）' : 'Intel + Apple Silicon · APP ZIP (experimental)'} onSelect={() => setTarget(tauriMacTargetId)}/>}
               </div>
             </>}
-            {(builtInNative(androidTargetId) || builtInIOS) && (() => {
+            {(builtInNative(androidTargetId) || builtInIOS || mobile.length > 0) && (() => {
               const native = nativeCard(androidTargetId);
               return <>
                 <h3 className="gp-group-title">{t.mobile}</h3>
                 <div className="gp-fmts" role="radiogroup" aria-label={t.mobile}>
+                  {mobile.map(({id, platform}) => <FormatCard key={id} active={target === id} icon={platform === 'ios' ? 'apple' : 'android'}
+                    title={platform === 'ios' ? 'iOS · Tauri 2' : 'Android · Tauri 2'} tag={platform === 'ios' ? 'IPA' : 'APK'}
+                    detail={platform === 'ios' ? t.ios : zh ? 'ARM64 · 浏览器本地签名' : 'ARM64 · Signed locally'} onSelect={() => setTarget(id)}/>)}
                   {builtInNative(androidTargetId) && <FormatCard active={target === androidTargetId} disabled={!native.available} icon="android" title="Android" tag="APK"
                     detail={native.available ? t.android : native.checking ? t.nativeChecking : t.nativeUnavailable} note={!native.available && !native.checking ? native.reason : undefined} noteTitle={native.detail}
                     onSelect={() => setTarget(androidTargetId)}/>}
@@ -707,17 +759,24 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
                 {exportTargets.map(item => <FormatCard key={item.id} active={target === item.id} icon="box" title={item.id} detail={item.id} onSelect={() => setTarget(item.id)}/>)}
               </div>
             </>}
-            {(selectedDesktop || selectedWK || selectedWebView2 || selectedAndroid || selectedIOS) && <div className="gp-card gp-desk-opts">
+            {(selectedDesktop || selectedWK || selectedWebView2 || selectedTauri || selectedAndroid || selectedIOS) && <div className="gp-card gp-desk-opts">
               {selectedDesktop ? <DesktopOptions locale={locale} distribution={selectedDesktop} settings={desktopSettings} onChange={value => {setDesktopSettings(value); setArtifact(undefined);}} locals={desktopFiles} onArchiveFile={(id,file) => setDesktopFiles(current => ({...current,[id]:file}))}/>
                 : selectedWK ? <WKWebViewOptions locale={locale} settings={desktopSettings} onChange={value => {setDesktopSettings(value); setArtifact(undefined);}} local={wkShellFile} onFile={setWKShellFile}/>
-                : selectedWebView2 ? <div className="desktop-options">
-                  <p className="gp-note">{t.webview2Note}</p>
+                : selectedWebView2 || selectedTauri ? <div className="desktop-options">
+                  <p className="gp-note">{selectedMac ? (zh ? '需 macOS 13 或更高版本。解压后得到 .app，未经开发者签名和公证。' : 'Requires macOS 13+. Extract the .app. Not Developer ID signed or notarized.')
+                    : selectedLinux ? (zh ? '解压后运行单文件程序，需 GTK 3 和 WebKitGTK 4.1。若解压工具丢失执行权限，请在文件属性中允许执行。' : 'Extract the executable and allow execution in file properties. Requires GTK 3 and WebKitGTK 4.1.')
+                    : selectedTauri ? (zh ? '生成未签名 EXE，运行需要 WebView2。' : 'Unsigned EXE. Requires WebView2.') : t.webview2Note}</p>
+                  {selectedTauri && <label>{zh ? '存档标识（可选）' : 'Save ID (optional)'}
+                    <input className="gp-field wide" maxLength={150} spellCheck={false} value={tauriIdentifier} placeholder={desktopSettings.packageName || options.title}
+                      onChange={event => {setTauriIdentifier(event.target.value); setArtifact(undefined);}}/>
+                    <span className="gp-note">{zh ? '留空使用应用名称。同一作品更新时沿用原标识，同名作品请填写不同标识。' : 'Defaults to the app name. Keep this ID for updates and use distinct IDs for games with the same name.'}</span>
+                  </label>}
                   <DesktopWindowOptions locale={locale} settings={desktopSettings} onChange={value => {setDesktopSettings(value); setArtifact(undefined);}}/>
                 </div>
-                : selectedIOS ? <IOSOptions locale={locale} settings={iosSettings} onChange={value => {setIOSSettings(value); setArtifact(undefined);}} desktop={desktopSettings} onDesktopChange={value => {setDesktopSettings(value); setArtifact(undefined);}}
+                : selectedIOS ? <IOSOptions embedded={!!selectedMobile} locale={locale} settings={iosSettings} onChange={value => {setIOSSettings(value); setArtifact(undefined);}} desktop={desktopSettings} onDesktopChange={value => {setDesktopSettings(value); setArtifact(undefined);}}
                   local={iosFile} onFile={value => {setIOSFile(value); setArtifact(undefined);}} templateURL={iosURL} onTemplateURL={value => {setIOSURL(value); setArtifact(undefined);}}
                   templateSha256={iosSha} onTemplateSha256={value => {setIOSSha(value); setArtifact(undefined);}}/>
-                : <AndroidOptions locale={locale} settings={androidSettings} onChange={value => {setAndroidSettings(value); setArtifact(undefined);}} desktop={desktopSettings} onDesktopChange={value => {setDesktopSettings(value); setArtifact(undefined);}}/>}
+                : <AndroidOptions signing={selectedMobile ? {key: signingKey, change: key => {setSigningKey(key); setArtifact(undefined);}} : undefined} locale={locale} settings={androidSettings} onChange={value => {setAndroidSettings(value); setArtifact(undefined);}} desktop={desktopSettings} onDesktopChange={value => {setDesktopSettings(value); setArtifact(undefined);}}/>}
             </div>}
           </fieldset>
 
@@ -731,6 +790,11 @@ export function PackagerApp({wkwebviewShell, iosTemplate = './native/ios-templat
           </div>
           {artifact && !busy && <div className="gp-done"><Icon name="check"/><div><b>{artifact.filename}</b><small>{status}</small></div>
             <a href={artifact.url} download={artifact.filename}>{t.downloadAgain}</a></div>}
+          {artifact && !busy && /\.exe$/i.test(artifact.filename) && <details className="gp-note">
+            <summary>{zh ? 'Windows 提示“无法打开这些文件”？' : 'Windows says “These files can’t be opened”?'}</summary>
+            <p>{zh ? '浏览器保存的 EXE 可能带有受限制的来源标记。如果这是你自己打包且信任的作品，右键该 EXE → 属性 → 常规，勾选“解除锁定”并应用。若没有此选项，请检查设备的下载策略。'
+              : 'Windows may restrict a browser download based on its source. For a trusted project you packaged yourself, right-click the EXE → Properties → General, select Unblock and apply. If unavailable, check your device’s download policy.'}</p>
+          </details>}
           {!artifact && !busy && (status === t.cancelled || status === t.failed) && <p className="gp-status" role="status">{status}</p>}
           {warnings.length > 0 && <ul className="gp-warnings">{warnings.map(warning => <li key={warning}><Icon name="warn"/>{warning}</li>)}</ul>}
         </section>

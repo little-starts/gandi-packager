@@ -27,6 +27,7 @@ export interface PackagerSettings {
   player: PlayerOptions;
   target: string;
   desktop: ElectronSettings;
+  tauriIdentifier?: string;
   android?: AndroidSettings;
   ios?: IOSSettings;
   presentation?: Presentation;
@@ -51,7 +52,7 @@ function keys(value: Record<string, any>, allowed: readonly string[]) {
 }
 function normalize(value: unknown, constraints: SettingsConstraints): PackagerSettings {
   const input = object(value);
-  keys(input, ['player', 'target', 'desktop', 'android', 'ios', 'presentation', 'icon', 'audio', 'virtualControls', 'costumes', 'loadingScreen', 'precompile']);
+  keys(input, ['player', 'target', 'desktop', 'tauriIdentifier', 'android', 'ios', 'presentation', 'icon', 'audio', 'virtualControls', 'costumes', 'loadingScreen', 'precompile']);
   const playerInput = object(input.player);
   keys(playerInput, Object.keys(defaultPlayerOptions));
   if (typeof playerInput.title !== 'string' || playerInput.title.length > 4096) fail('Settings title must be at most 4096 characters.');
@@ -65,6 +66,10 @@ function normalize(value: unknown, constraints: SettingsConstraints): PackagerSe
   if (typeof input.target !== 'string' || !targets.includes(input.target)) fail('Settings request an unavailable export format.');
   const desktop = validateElectronSettings(object(input.desktop));
   const result: PackagerSettings = {player, target: input.target, desktop};
+  if (input.tauriIdentifier !== undefined) {
+    if (typeof input.tauriIdentifier !== 'string' || input.tauriIdentifier.length > 150 || /[\x00-\x1f]/.test(input.tauriIdentifier)) fail('Invalid Tauri application ID.');
+    result.tauriIdentifier = input.tauriIdentifier.trim();
+  }
   if (input.android !== undefined) result.android = validateAndroidSettings(object(input.android));
   if (input.ios !== undefined) result.ios = validateIOSSettings(object(input.ios));
   if (input.precompile !== undefined) {
@@ -116,7 +121,7 @@ export function parsePackagerSettings(text: string, constraints: SettingsConstra
   if (document!.format === undefined && isLegacySettings(document!)) {
     return normalize(migrateLegacySettings(document!, constraints.legacy), constraints);
   }
-  keys(document!, ['format', 'version', 'player', 'target', 'desktop', 'android', 'ios', 'presentation', 'icon', 'audio', 'virtualControls', 'costumes', 'loadingScreen', 'precompile']);
+  keys(document!, ['format', 'version', 'player', 'target', 'desktop', 'tauriIdentifier', 'android', 'ios', 'presentation', 'icon', 'audio', 'virtualControls', 'costumes', 'loadingScreen', 'precompile']);
   if (document!.format !== 'gandi-packager-settings' || document!.version !== 1) fail('Unsupported settings file version.');
   const {format, version, ...settings} = document!;
   if (settings.icon !== undefined) {

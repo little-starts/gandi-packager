@@ -72,6 +72,14 @@ pnpm runtime:install /path/to/built/gandi3                          # 使用已�
 
 ---
 
+## 实验性目标：Tauri 2 桌面应用
+
+浏览器可将预编译原生壳与作品 Web ZIP 组装成 Windows 单文件 EXE。维护者先在 Windows x64 上运行 `pnpm native:tauri`，可选 `pnpm native:tauri:arm64` 增加 ARM64 模板，再构建打包器；单文件离线版会内嵌已有模板。运行成品需要 WebView2。详见 [Tauri 2 开发与验证说明](docs/tauri-runtime.md)。
+
+macOS Universal 的组装器已接入，安装模板后可导出包含 `.app` 的 ZIP。维护者在 Mac 上用 `pnpm native:tauri:mac` 编译双架构模板。此目标尚待 Mac 实机验收。
+
+Linux x64 / ARM64 可按已安装的模板导出 ZIP，解压后得到单文件 ELF，需 GTK 3 和 WebKitGTK 4.1。维护者在对应架构上使用 `pnpm native:tauri:linux` 或 `pnpm native:tauri:linux:arm64` 编译模板。此目标尚待 Linux 实机验收。
+
 ## SDK 与外部注入 / 后处理钩子
 
 ### 基础打包

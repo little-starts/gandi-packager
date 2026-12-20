@@ -43,6 +43,9 @@ export {sha256} from './bytes';
 export {zipFiles,unzipFiles} from './archive';
 export {createElectronTarget, validateElectronSettings, electronArchives, type ElectronDistribution, type ElectronUniversalDistribution, type ElectronTargetDistribution, type ElectronSettings, type ElectronTargetOptions, type ElectronPostProcessContext} from './desktop/electron';
 export {electronDistributions} from './desktop/distributions';
+export {createTauriTarget, tauriTargetId, tauriArm64TargetId, tauriMacTargetId, tauriLinuxTargetId, tauriLinuxArm64TargetId, type TauriTargetOptions} from './desktop/tauri';
+export {createTauriMobileTarget, type TauriMobileOptions} from './desktop/tauri-mobile';
+export {generateAndroidSigningKey, type AndroidSigningKey} from './desktop/apk';
 export {macOSDependencyNotices} from './desktop/macos';
 export {createWebView2Target, createAndroidTarget, validateAndroidSettings, defaultAndroidPackageName, webview2TargetId, androidTargetId,
   type NativeTargetId, type NativeBuildRequest, type NativeBuildResult, type NativeBuilder, type NativeTargetOptions, type AndroidSettings} from './desktop/native';

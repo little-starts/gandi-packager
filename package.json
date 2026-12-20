@@ -14,6 +14,11 @@
     "build:standalone": "pnpm packages:build && pnpm typecheck && vite build --mode standalone",
     "host:build": "node scripts/build-packages.mjs host",
     "native:wkwebview": "node scripts/build-wkwebview.mjs",
+    "native:tauri": "cargo build --manifest-path native/tauri/Cargo.toml --locked --release",
+    "native:tauri:arm64": "cargo build --manifest-path native/tauri/Cargo.toml --locked --release --target aarch64-pc-windows-msvc",
+    "native:tauri:mac": "node scripts/build-tauri-mac.mjs",
+    "native:tauri:linux": "cargo build --manifest-path native/tauri/Cargo.toml --locked --release --target x86_64-unknown-linux-gnu",
+    "native:tauri:linux:arm64": "cargo build --manifest-path native/tauri/Cargo.toml --locked --release --target aarch64-unknown-linux-gnu",
     "typecheck": "tsc --noEmit",
     "test": "pnpm host:build && vitest run",
     "test:quick": "vitest run --changed",
@@ -44,7 +49,9 @@
     "ws": "8.23.0"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
     "@types/node": "22.15.30",
+    "@types/node-forge": "1.3.14",
     "@types/react": "18.3.23",
     "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react": "4.5.2",

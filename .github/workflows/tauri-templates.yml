@@ -1,0 +1,95 @@
+name: Tauri templates
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ci/tauri-platform-acceptance']
+  pull_request:
+    paths:
+      - 'native/tauri/**'
+      - 'scripts/*tauri*'
+      - 'packages/core/src/desktop/tauri*.ts'
+      - 'packages/core/src/desktop/apk.ts'
+      - '.github/workflows/tauri-*.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    uses: ./.github/workflows/tauri-windows.yml
+  linux:
+    uses: ./.github/workflows/tauri-linux.yml
+  macos:
+    uses: ./.github/workflows/tauri-macos.yml
+  mobile:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-24.04
+            target: aarch64-linux-android
+          - platform: ios
+            runner: macos-latest
+            target: aarch64-apple-ios
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        if: matrix.platform == 'android'
+      - if: matrix.platform == 'android'
+        run: |
+          sdkmanager 'ndk;28.2.13676358' 'platforms;android-37' 'platforms;android-36' 'build-tools;36.0.0'
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+      - if: matrix.platform == 'ios'
+        run: brew list xcodegen || brew install xcodegen
+      - run: rustup target add ${{ matrix.target }}
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/build-tauri-mobile.mjs ${{ matrix.platform }}
+      - run: pnpm packages:build
+      - run: node scripts/verify-tauri-mobile.mjs ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tauri-${{ matrix.platform }}-arm64
+          path: native/tauri/target/${{ matrix.platform }}/release/player.*
+          if-no-files-found: error
+  collect:
+    needs: [windows, linux, macos, mobile]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tauri-*
+          path: builds
+      - name: Assemble Vite template tree
+        run: |
+          set -eu
+          install_template() {
+            install -Dm644 "builds/tauri-$1/$2" "templates/native/tauri/target/$3/$2"
+          }
+          install_template win-x64 gandi-player.exe release
+          install_template win-arm64 gandi-player.exe aarch64-pc-windows-msvc/release
+          install_template linux-x64 gandi-player x86_64-unknown-linux-gnu/release
+          install_template linux-arm64 gandi-player aarch64-unknown-linux-gnu/release
+          install_template mac-universal gandi-player universal-apple-darwin/release
+          install_template ios-arm64 player.zip ios/release
+          install_template android-arm64 player.apk android/release
+          cd templates
+          find native -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tauri-templates
+          path: templates/
+          if-no-files-found: error

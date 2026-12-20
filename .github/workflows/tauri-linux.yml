@@ -1,0 +1,50 @@
+name: Tauri Linux templates
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  template:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install GTK and virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev xvfb xauth dbus-x11
+      - run: cargo test --manifest-path native/tauri/Cargo.toml --locked --release --target ${{ matrix.target }}
+      - run: cargo build --manifest-path native/tauri/Cargo.toml --locked --release --target ${{ matrix.target }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm packages:build
+      - name: Export, extract and run a sandboxed test project
+        run: dbus-run-session -- xvfb-run -a node scripts/verify-tauri-linux.mjs
+        env:
+          WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+      - name: Record digest
+        working-directory: native/tauri/target/${{ matrix.target }}/release
+        run: sha256sum gandi-player > gandi-player.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tauri-linux-${{ matrix.arch }}
+          path: |
+            native/tauri/target/${{ matrix.target }}/release/gandi-player
+            native/tauri/target/${{ matrix.target }}/release/gandi-player.sha256
+          if-no-files-found: error

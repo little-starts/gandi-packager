@@ -1,7 +1,8 @@
 import type {ElectronSettings, IOSSettings} from '@gandi-packager/core';
 import {Field, FileButton, Group, Segmented, Toggle} from './controls';
 
-export function IOSOptions({locale, settings, onChange, desktop, onDesktopChange, local, onFile, templateURL, onTemplateURL, templateSha256, onTemplateSha256}: {
+export function IOSOptions({embedded, locale, settings, onChange, desktop, onDesktopChange, local, onFile, templateURL, onTemplateURL, templateSha256, onTemplateSha256}: {
+  embedded?: boolean;
   locale: 'zh' | 'en'; settings: IOSSettings; onChange(value: IOSSettings): void;
   desktop: ElectronSettings; onDesktopChange(value: ElectronSettings): void;
   /** Template ZIP chosen from disk; takes precedence over the URL. */
@@ -36,7 +37,7 @@ export function IOSOptions({locale, settings, onChange, desktop, onDesktopChange
       <Toggle label={zh ? '全屏显示' : 'Fullscreen'} hint={zh ? '隐藏状态栏并自动隐藏主屏幕指示条；画面始终避开刘海和灵动岛' : 'Hides the status bar and auto-hides the home indicator; the stage always avoids the notch and Dynamic Island'}
         checked={settings.fullscreen !== false} onChange={fullscreen => onChange({...settings, fullscreen})}/>
     </Group>
-    <Group title={zh ? 'iOS 模板来源' : 'iOS template source'}
+    {!embedded && <Group title={zh ? 'iOS 模板来源' : 'iOS template source'}
       hint={zh
         ? '模板是在 GitHub Actions（macos-latest）上编译的未签名 WKWebView 外壳（gandi-packager-ios-template.zip）。可以选择本地下载好的模板 ZIP，或填写下载地址；填了 SHA-256 时只接受完全一致的模板。作品始终在本机处理，不会上传。'
         : 'The template is the unsigned WKWebView shell built on GitHub Actions (macos-latest), gandi-packager-ios-template.zip. Choose a downloaded template ZIP or enter its URL; with a SHA-256 only that exact template is accepted. Your project stays on this computer.'}>
@@ -54,7 +55,7 @@ export function IOSOptions({locale, settings, onChange, desktop, onDesktopChange
         <input className="gp-field wide" spellCheck={false} maxLength={64} placeholder="e3b0c442…" aria-label="SHA-256"
           value={templateSha256} onChange={event => onTemplateSha256(event.target.value.trim().toLowerCase())}/>
       </Field>
-    </Group>
+    </Group>}
     <p className="gp-note">{zh
       ? '需要 iOS 15 或更高版本。PNG / ICO 图标会自动生成 iPhone 与 iPad 所需尺寸。资源通过自定义协议在本地提供，不使用 file://，也不开本地端口。'
       : 'Requires iOS 15 or later. PNG/ICO icons are resized for iPhone and iPad. Resources are served locally through a custom URL scheme, without file:// or a local port.'}</p>

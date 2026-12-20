@@ -1,0 +1,7 @@
+{
+  "productName": "Gandi Player",
+  "version": "0.1.0",
+  "identifier": "org.gandipackager.player",
+  "app": { "windows": [] },
+  "bundle": { "active": false, "iOS": { "minimumSystemVersion": "15.0" } }
+}

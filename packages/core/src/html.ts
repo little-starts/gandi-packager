@@ -59,7 +59,8 @@ export async function webOutput(
   desktop = false,
   gameFile = false,
   plugins: PackagerPlugin[] = [],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  storageNamespace?: string
 ) {
   if (gameFile && !desktop) throw new PackagerError('DESKTOP_TARGET', 'A separate game document requires a desktop target.');
   const inject: SiteInjection | undefined = project.inject;
@@ -107,7 +108,7 @@ export async function webOutput(
   tree.appendChild(body, create('main', {id: 'player-root'}));
   tree.appendChild(body, content('script', escapeJSON({
     version: 1, title: project.options.title, width: project.options.width, height: project.options.height,
-    storageNamespace: await sha256(utf8.encode(JSON.stringify([project.runtime.manifest.id, project.options.title]))),
+    storageNamespace: storageNamespace ?? await sha256(utf8.encode(JSON.stringify([project.runtime.manifest.id, project.options.title]))),
     resizeMode: project.options.resizeMode, interpolation: project.options.interpolation, showControls: project.options.showControls, showPauseButton: project.options.showPauseButton, closeWhenStopped: project.options.closeWhenStopped, autoplay: project.options.autoplay, loadingScreen: project.loadingScreen, ...(project.loadingBrand ? {loadingBrand: project.loadingBrand} : {}), presentation: project.presentation, presentationSource: project.presentationSource || 'default',
     ...(gameFile ? {gameFile: 'game.html'} : {gameDocument: game}), resources, notices: outputNotices(project), desktop
   }), {id: 'block-host-config', type: 'application/json'}));

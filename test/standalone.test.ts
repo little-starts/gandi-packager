@@ -42,7 +42,7 @@ describe('standalone tool data boundary', () => {
     expect(styles).toHaveLength(1);
     expect(Buffer.from(styles[0].split(',')[1],'base64').toString()).toContain('.gp-app');
     expect(String(artifact.source)).toContain('Licenses and sources');
-  },15000);
+  },60000); // Includes parsing every installed native template as inline HTML.
   it('builds a deterministic archive and rejects altered runtime files before producing HTML', async () => {
     const {directory} = await fixture();
     const first = readStandaloneRuntime(directory);

@@ -3,7 +3,7 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {zipSync, unzipSync, type Zippable} from 'fflate';
 import {describe, expect, it, vi} from 'vitest';
-import {createIOSTarget, createPackager, defaultIOSBundleIdentifier, iosBundleName, iosTemplateFromURL, iosTemplateSourceFiles, iosVersion,
+import {createIOSTarget, createTauriMobileTarget, createPackager, defaultIOSBundleIdentifier, iosBundleName, iosTemplateFromURL, iosTemplateSourceFiles, iosVersion,
   parseIOSTemplate, parsePackagerSettings, patchIOSPlist, serializePackagerSettings, sha256, validateIOSExecutable, validateIOSSettings,
   defaultPlayerOptions, type IOSTemplateManifest, type RuntimeBundle} from '../packages/core/src';
 import {encodeIconPNG} from '../packages/core/src/desktop/icon-raster';
@@ -74,6 +74,22 @@ function zipModes(data: Uint8Array) {
   }
   return modes;
 }
+
+it('assembles the pinned Tauri bundle with a sandboxed site and no Swift preload', async () => {
+  const {project} = await prepared('Mobile 测试');
+  const shell = zipSync({player: executable(), 'Info.plist': encode('<plist version="1.0"><dict/></plist>'), 'Launch.storyboardc/view.nib': encode('fixture')});
+  const options = {platform: 'ios' as const, loadShell: async () => shell, sha256: await sha256(shell),
+    ios: {bundleIdentifier: 'org.example.mobile', orientation: 'landscape' as const}};
+  const {data} = await createTauriMobileTarget(options).export(project, {});
+  const root = 'Payload/Mobile.app/', bundle = unzipSync(data);
+  expect(zipModes(data)[root + 'player']).toBe(0o100755);
+  expect(plistValue(decode(bundle[root + 'Info.plist']), 'CFBundleIdentifier')).toBe('org.example.mobile');
+  expect(bundle[root + 'Launch.storyboardc/view.nib']).toBeDefined();
+  expect(bundle[root + 'ios-preload.js']).toBeUndefined();
+  expect(Object.keys(unzipSync(bundle[root + 'game.zip']))).toEqual(expect.arrayContaining(['index.html', 'game.html', 'runtime.js']));
+  expect(JSON.parse(decode(bundle[root + 'app.json'])).identifier).toBe(await sha256(encode('org.example.mobile')));
+  await expect(createTauriMobileTarget({...options, sha256: '0'.repeat(64)}).export(project, {})).rejects.toMatchObject({code: 'TAURI_TEMPLATE'});
+});
 
 describe('iOS settings', () => {
   it('validates bundle identifiers, orientation and fullscreen', async () => {
