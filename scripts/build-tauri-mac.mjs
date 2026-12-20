@@ -13,7 +13,7 @@ const output = `${directory}/gandi-player`;
 mkdirSync(cwd + directory, {recursive: true});
 for (const target of targets) run('cargo', 'build', '--locked', '--release', '--target', target);
 run('xcrun', 'lipo', '-create', ...targets.map(target => `target/${target}/release/gandi-player`), '-output', output);
-run('xcrun', 'lipo', '-verify_arch', 'x86_64', 'arm64', output);
+run('xcrun', 'lipo', output, '-verify_arch', 'x86_64', 'arm64');
 // Sign only the reusable executable. Each final app needs its own distribution signature.
 run('codesign', '--force', '--sign', '-', output);
 run('codesign', '--verify', '--strict', '--all-architectures', output);

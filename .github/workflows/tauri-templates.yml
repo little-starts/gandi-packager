@@ -47,11 +47,11 @@ jobs:
           java-version: '21'
       - if: matrix.platform == 'android'
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358' 'platforms;android-37' 'platforms;android-36' 'build-tools;36.0.0'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358' 'platforms;android-36' 'build-tools;36.0.0'
           echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
       - if: matrix.platform == 'ios'
-        run: brew list xcodegen || brew install xcodegen
+        run: command -v xcodegen || brew install xcodegen
       - run: rustup target add ${{ matrix.target }}
       - run: pnpm install --frozen-lockfile
       - run: node scripts/build-tauri-mobile.mjs ${{ matrix.platform }}

@@ -37,7 +37,7 @@ try {
     run('plutil', '-lint', root + 'Info.plist');
     assert.equal(run('plutil', '-extract', 'CFBundleIdentifier', 'raw', root + 'Info.plist').trim(), 'org.example.fixture');
     run('test', '-x', root + 'player');
-    run('xcrun', 'lipo', '-verify_arch', 'arm64', root + 'player');
+    run('xcrun', 'lipo', root + 'player', '-verify_arch', 'arm64');
     assert.ok(bundle[root + 'AppIcon60x60@3x.png']);
   }
 } finally {rmSync(cwd, {recursive: true, force: true});}

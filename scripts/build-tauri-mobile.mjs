@@ -25,6 +25,7 @@ if (platform === 'android') {
   const gradle = `${app}/build.gradle.kts`;
   // Keep the JNI namespace constant and give the manifest its own replaceable ID.
   writeFileSync(gradle, readFileSync(gradle, 'utf8')
+    .replace(/(compileSdk|targetSdk) = 37/g, '$1 = 36')
     .replace('applicationId = "org.gandipackager.player"', 'applicationId = "org.gandipackager.template"')
     .replace('enable = true', 'enable = false'));
   const manifest = `${main}/AndroidManifest.xml`;
