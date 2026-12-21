@@ -250,15 +250,60 @@ fn install(file: fs::File, release: &Value) -> Result<()> {
             let _ = fs::rename(&backup, old);
             return Err(INVALID);
         }
-        if std::process::Command::new(&exe).spawn().is_err() {
+        let mut command = std::process::Command::new(&exe);
+        #[cfg(windows)]
+        command.env("GANDI_PREVIOUS_BUILD", work.file_name().ok_or(INVALID)?);
+        if command.spawn().is_err() {
             let _ = fs::rename(old, &next);
             let _ = fs::rename(&backup, old);
             return Err(INVALID);
         }
         Ok(())
     })();
-    if result.is_ok() || !backup.exists() {
+    if (result.is_ok() && !cfg!(windows)) || !backup.exists() {
         let _ = fs::remove_dir_all(work);
     }
     result
+}
+
+// A mapped Windows executable can be renamed but not deleted until its process exits.
+// Only remove the expected old executable and empty directories, never a supplied path.
+#[cfg(windows)]
+pub(crate) fn cleanup_previous(app_id: &str) {
+    use std::os::windows::fs::MetadataExt;
+    let Ok(name) = std::env::var("GANDI_PREVIOUS_BUILD") else {
+        return;
+    };
+    let Some(id) = name.strip_prefix(".gandi-update-") else {
+        return;
+    };
+    if !uuid::Uuid::parse_str(id).is_ok_and(|v| v.to_string() == id) {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let work = exe.with_file_name(name);
+    let backup = work.join("previous");
+    let regular =
+        |p: &Path| fs::symlink_metadata(p).is_ok_and(|m| m.file_attributes() & 0x400 == 0);
+    if !regular(&work)
+        || !regular(&backup)
+        || !crate::package::Site::open(&backup).is_ok_and(|(cfg, _)| cfg.identifier == app_id)
+    {
+        return;
+    }
+    std::thread::spawn(move || {
+        for _ in 0..50 {
+            if !regular(&work) || !regular(&backup) {
+                return;
+            }
+            if fs::remove_file(&backup).is_ok() {
+                let _ = fs::remove_dir(work.join("new"));
+                let _ = fs::remove_dir(work);
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    });
 }

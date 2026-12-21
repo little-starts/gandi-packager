@@ -13,6 +13,8 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
+#[cfg(windows)]
+pub(crate) use updater::cleanup_previous;
 
 type Result<T> = std::result::Result<T, &'static str>;
 

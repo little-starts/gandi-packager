@@ -149,7 +149,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             };
             #[cfg(desktop)]
             let window = {
-                let dir = app.path().app_local_data_dir()?.join(config.identifier);
+                let dir = app.path().app_local_data_dir()?.join(&config.identifier);
                 std::fs::create_dir_all(&dir)?;
                 window
                     .data_directory(dir)
@@ -161,6 +161,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
             };
             window.build()?;
+            #[cfg(windows)]
+            bridge::cleanup_previous(&config.identifier);
             Ok(())
         })
         .run(tauri::generate_context!())?;
