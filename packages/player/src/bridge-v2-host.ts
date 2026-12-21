@@ -1,6 +1,13 @@
 import {bridgeJSON,bridgeV2Operations,bridgeV2Timeout,randomBridgeId,validBridgeId,type BridgeCall,type BridgeEvent,type BridgeResult,type BridgeSnapshot} from '@gandi-packager/core/runtime-helpers';
 
+export interface BridgeProvider {
+  snapshot(): {capabilities:Partial<Pick<BridgeSnapshot['capabilities'],'account'|'componentUI'|'update'>>;account?:unknown;update?:unknown};
+  subscribe(emit:(type:string,value:unknown,extra?:{dialogId?:string})=>void,stage:()=>BridgeSnapshot['stage']):()=>void;
+  invoke(call:BridgeCall,signal:AbortSignal):Promise<Omit<BridgeResult,'requestId'>>;
+}
+declare global {interface Window {gandiHostBridgeV2?:BridgeProvider}}
 export interface BridgeHostOptions {
+  provider?:BridgeProvider;
   stage:{width:number;height:number}; visible:boolean;
   capabilities:BridgeSnapshot['capabilities'];
   initialize?():Promise<unknown>;
@@ -15,6 +22,11 @@ export function validateBridgeCall(input:unknown):BridgeCall {
     if(!fields(payload,['enabled']) || typeof payload.enabled!=='boolean')throw new Error('INVALID_ARGUMENT');
   }else if(call.operation==='app.orientation'){
     if(!fields(payload,['mode']) || !['landscape','portrait','auto'].includes(payload.mode))throw new Error('INVALID_ARGUMENT');
+  }else if(call.operation==='ui.setReady'){
+    if(!fields(payload,['ready']) || typeof payload.ready!=='boolean')throw new Error('INVALID_ARGUMENT');
+  }else if(['ui.configure','ui.commit','ui.cancel'].includes(call.operation)){
+    const configure=call.operation==='ui.configure';
+    if(!fields(payload,configure?['dialogId','layout']:['dialogId']) || !validBridgeId(payload.dialogId) || (configure && !payload.layout))throw new Error('INVALID_ARGUMENT');
   }else if(call.operation==='bridge.stage'){
     if(!fields(payload,['width','height']) || [payload.width,payload.height].some(value=>!Number.isFinite(value) || value<1 || value>8192))throw new Error('INVALID_ARGUMENT');
   }else if(payload!==undefined && payload!==null)throw new Error('INVALID_ARGUMENT');
@@ -30,12 +42,17 @@ export function createBridgeSession(options:BridgeHostOptions) {
   type Task={controller:AbortController;promise:Promise<BridgeResult>;finish(result:BridgeResult):void;signature:string;observers:number};
   const tasks=new Map<string,Task>();
   const completed=new Map<string,{result:BridgeResult;signature:string}>(),seen=new Set<string>();
-  const emit=(type:string,value:unknown,extra:{requestId?:string}={})=>{
+  const emit=(type:string,value:unknown,extra:{requestId?:string;dialogId?:string}={})=>{
     if(closed)return;
     const event:BridgeEvent={sessionId,seq:++seq,type,value:bridgeJSON(value),...extra};
     for(const listener of listeners){try{listener(structuredClone(event));}catch{}}
   };
-  const snapshot=():BridgeSnapshot=>({version:2,sessionId,seq,packaged:true,capabilities:{...options.capabilities},stage:{...stage},visible});
+  const detach=options.provider?.subscribe(emit,()=>({...stage}));
+  const snapshot=():BridgeSnapshot=>{
+    const extra=options.provider?.snapshot();
+    return bridgeJSON({version:2,sessionId,seq,packaged:true,capabilities:{...extra?.capabilities,...options.capabilities},stage:{...stage},visible,
+      ...(extra?.account?{account:extra.account}:{}),...(extra?.update?{update:extra.update}:{})});
+  };
   const cancel=(id:string)=>{
     const task=tasks.get(id);if(!task)return;
     task.controller.abort();task.finish({requestId:id,status:'cancelled',code:'CANCELLED'});
@@ -92,9 +109,12 @@ export function createBridgeSession(options:BridgeHostOptions) {
         if(next.width!==stage.width || next.height!==stage.height){stage={...next};emit('stage.size',stage);}
         return {requestId:id,status:'success'};
       }
-      const capability=call.operation.split('.')[1] as 'fullscreen'|'orientation'|'close';
-      if(!options.capabilities[capability])return {requestId:id,status:'unsupported',code:'UNSUPPORTED'};
-      const result=await options.invoke(call,controller.signal);
+      const [group,action]=call.operation.split('.');
+      const handler=group==='app'?options:options.provider;
+      const supported=group==='app'?options.capabilities[action as 'fullscreen'|'orientation'|'close']:
+        options.provider?.snapshot().capabilities[group==='ui'?'componentUI':group as 'account'|'update'];
+      if(!handler || !supported)return {requestId:id,status:'unsupported',code:'UNSUPPORTED'};
+      const result=await handler.invoke(call,controller.signal);
       const safe=bridgeJSON(result);
       if(!['success','cancelled','failed','unsupported','busy'].includes(safe.status) || (safe.code!==undefined && !/^[A-Z0-9_]{1,80}$/.test(safe.code)))throw new Error();
       if(controller.signal.aborted)return {requestId:id,status:'cancelled',code:'CANCELLED'};
@@ -105,7 +125,7 @@ export function createBridgeSession(options:BridgeHostOptions) {
   return {request,cancel,snapshot,emit,
     subscribe(listener:(event:BridgeEvent)=>void){listeners.add(listener);return ()=>{listeners.delete(listener);};},
     visibility(value:boolean){if(value!==visible){visible=value;emit('app.visibility',{visible});}},
-    dispose(){if(closed)return;closed=true;for(const [id,task] of tasks){cancel(id);task.finish({requestId:id,status:'cancelled',code:'CANCELLED'});}listeners.clear();completed.clear();seen.clear();}
+    dispose(){if(closed)return;closed=true;detach?.();for(const [id,task] of tasks){cancel(id);task.finish({requestId:id,status:'cancelled',code:'CANCELLED'});}listeners.clear();completed.clear();seen.clear();}
   };
 }
 

@@ -32,6 +32,7 @@ if (platform === 'android') {
   mkdirSync(`${main}/res/drawable-nodpi`, {recursive: true});
   copyFileSync('icons/icon.png', `${main}/res/drawable-nodpi/gandi_icon.png`);
   writeFileSync(manifest, readFileSync(manifest, 'utf8')
+    .replace('<application', '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application')
     .replace('@mipmap/ic_launcher', '@drawable/gandi_icon')
     .replace(/@string\/(app_name|main_activity_title)/g, 'GandiTemplateLabel')
     .replace('android:name=".MainActivity"', 'android:name="org.gandipackager.player.MainActivity" android:screenOrientation="unspecified"'));

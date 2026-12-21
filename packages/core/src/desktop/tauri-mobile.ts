@@ -10,7 +10,7 @@ import {defaultIOSBundleIdentifier, iconSizes, iosBundleName, iosVersion, orient
   validateIOSExecutable, validateIOSSettings, type IOSSettings} from './ios';
 import {defaultAndroidPackageName, validateAndroidSettings, type AndroidSettings} from './native';
 import {androidManifest, generateAndroidSigningKey, signAndroid, type AndroidSigningKey} from './apk';
-import type {TauriTargetOptions} from './tauri';
+import {requireBridgeTemplate,type TauriTargetOptions} from './tauri';
 import license from '../../LICENSE?raw';
 
 export interface TauriMobileOptions extends Pick<TauriTargetOptions, 'loadShell' | 'sha256' | 'settings' | 'plugins' | 'integration'> {
@@ -39,13 +39,17 @@ export function createTauriMobileTarget(options: TauriMobileOptions): ExportTarg
       const lib = files['lib/arm64-v8a/libgandi_player_lib.so'];
       if (!files['AndroidManifest.xml'] || !files['classes.dex'] || !files['resources.arsc'] || !lib ||
           lib[0] !== 127 || lib[4] !== 2 || lib[18] !== 183) throw new PackagerError('TAURI_TEMPLATE', 'Expected an ARM64 Tauri APK.');
-      files['AndroidManifest.xml'] = androidManifest(files['AndroidManifest.xml'], id, name, version, versionCode, mobile.orientation);
     } else {
       if (!files.player || !files['Info.plist']) throw new PackagerError('TAURI_TEMPLATE', 'Expected a Tauri iOS bundle.');
       validateIOSExecutable(files.player);
     }
     onProgress?.({phase: 'export', completed: 0, total: 2, message: 'archive-project'});
     const integration = await options.integration?.(project, version);
+    if(integration?.bridge) requireBridgeTemplate(android?files['lib/arm64-v8a/libgandi_player_lib.so']:files.player);
+    if(android){
+      if(integration?.bridge?.update && !options.signingKey) throw new PackagerError('ANDROID_KEY','Updates require a reusable signing key.');
+      files['AndroidManifest.xml'] = androidManifest(files['AndroidManifest.xml'], id, name, version, versionCode, mobile.orientation,!!integration?.bridge?.update);
+    }
     const site = await webOutput(project, 'zip-one-asset', true, true, options.plugins, signal, identifier, integration);
     for (const [path, data] of Object.entries(site.files)) {
       safePath(path);

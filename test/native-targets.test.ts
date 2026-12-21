@@ -82,6 +82,7 @@ it('offers a None intro unless the host requires one', async () => {
 it.each(['x64','arm64'] as const)('assembles a pinned %s template with an independently readable site, config and v1 footer', async architecture => {
   const shell = new Uint8Array(128);
   shell.set([77,90]); shell[60] = 64;
+  shell.set(new TextEncoder().encode('GANDI_HOST_BRIDGE_V2'),8);
   shell.set([80,69,0,0,100,architecture === 'arm64' ? 170 : 134], 64); shell.set([11,2], 88);
   const options = {architecture, sha256: await sha256(shell), loadShell: async () => shell, identifier: 'org.example.test',
     integration: async () => architecture === 'arm64' ? undefined : ({hostScript:'hostOnly()', guestScript:'guestOnly()', metadata:{title:'</script>'}, bridge:{origins:['https://example.org']}}),

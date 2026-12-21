@@ -9,6 +9,7 @@ import {createPackager, createTauriMobileTarget, sha256} from '../packages/core/
 const platform = process.argv[2], android = platform === 'android';
 const shell = readFileSync(`native/tauri/target/${platform}/release/player.${android ? 'apk' : 'zip'}`);
 const target = createTauriMobileTarget({platform, loadShell: async () => shell, sha256: await sha256(shell),
+  integration:async()=>({bridge:{origins:[]},metadata:{probe:true},hostScript:'window.bridgeProbe=true'}),
   settings: {version: '2.3.4', versionCode: 123}, android: {packageName: 'org.example.fixture', orientation: 'portrait'},
   ios: {bundleIdentifier: 'org.example.fixture', orientation: 'landscape'}});
 const data = new TextEncoder().encode('window.__blockProjectBytes.then(console.log)');
@@ -21,6 +22,7 @@ const result = await api.export(prepared, target.id);
 const bundle = unzipSync(result.data), root = android ? 'assets/' : 'Payload/Mobile.app/';
 const site = unzipSync(bundle[root + 'game.zip']);
 assert.ok(site['index.html'] && site['game.html'] && site['runtime.js']);
+assert.deepEqual(JSON.parse(new TextDecoder().decode(bundle[root+'app.json'])).bridge,{origins:[]});
 assert.equal(JSON.parse(new TextDecoder().decode(bundle[root + 'app.json'])).name, 'Mobile 测试');
 const cwd = mkdtempSync(join(tmpdir(), 'tauri-mobile-'));
 const run = (cmd, ...args) => execFileSync(cmd, args, {cwd, encoding: 'utf8'});
@@ -34,6 +36,7 @@ try {
     const xml = run('aapt2', 'dump', 'xmltree', result.filename, '--file', 'AndroidManifest.xml');
     for (const expected of ['package="org.example.fixture"', 'org.example.fixture.fileprovider', 'org.gandipackager.player.MainActivity', 'Mobile 测试', '2.3.4']) assert.ok(xml.includes(expected), expected);
     assert.ok(!xml.includes('org.gandipackager.template'));
+    assert.ok(!xml.includes('REQUEST_INSTALL_PACKAGES'));
   } else {
     run('unzip', '-q', result.filename);
     run('plutil', '-lint', root + 'Info.plist');

@@ -16,6 +16,13 @@ export const tauriArm64TargetId = 'tauri-win-arm64';
 export const tauriMacTargetId = 'tauri-mac-universal';
 export const tauriLinuxTargetId = 'tauri-linux-x64';
 export const tauriLinuxArm64TargetId = 'tauri-linux-arm64';
+export function requireBridgeTemplate(shell:Uint8Array) {
+  const marker=utf8.encode('GANDI_HOST_BRIDGE_V2');
+  for(let i=shell.indexOf(marker[0]);i>=0;i=shell.indexOf(marker[0],i+1)) {
+    if(marker.every((byte,j)=>shell[i+j]===byte))return;
+  }
+  throw new PackagerError('TAURI_TEMPLATE','This integration requires a GANDI_HOST_BRIDGE_V2 template.');
+}
 export interface TauriTargetOptions {
   /** Trusted build code only. Never deserialize scripts or grants from project data. */
   integration?(project: PreparedProject, version: string): Promise<{
@@ -105,6 +112,7 @@ export function createTauriTarget(options: TauriTargetOptions): ExportTarget {
     checkAbort(context.signal);
     context.onProgress?.({phase: 'export', completed: 0, total: 1, message: 'archive-project'});
     const integration = await options.integration?.(project, settings.version);
+    if(integration?.bridge) requireBridgeTemplate(shell);
     const {files} = await webOutput(project, 'zip-one-asset', true, true, options.plugins, context.signal, identifier, integration);
     if (!files['index.html'] || !files['game.html']) throw new PackagerError('TAURI_SITE', 'Missing player documents.');
     for (const [path, data] of Object.entries(files)) {

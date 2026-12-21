@@ -1,4 +1,4 @@
-import {applyStyle, renderComponent, themeVariables} from './ui-components';
+import {applyStyle, componentCSS, renderComponent, themeVariables} from './ui-components';
 import {applyMenuAppearance} from './host-appearance';
 import type {PlayerOptions, Presentation, UINode} from '@gandi-packager/core';
 import {alignStageToDevicePixels, stageGeometry, type BridgeCall} from '@gandi-packager/core/runtime-helpers';
@@ -39,6 +39,7 @@ interface DesktopBridge {
 }
 declare global {interface Window {blockDesktop?: DesktopBridge}}
 const config = JSON.parse(document.getElementById('block-host-config')!.textContent!) as HostConfig;
+if (window.gandiHostBridgeV2) Object.defineProperty(window,'gandiHostUI',{value:Object.freeze({renderComponent,componentCSS})});
 const root = document.getElementById('player-root')!;
 root.dataset.showPause = String(config.showPauseButton !== false);
 let appReady: Promise<unknown> = Promise.resolve();
@@ -123,6 +124,7 @@ function scheduleCloseWhenStopped() {
 }
 const bridgeCapabilities = {fullscreen: typeof root.requestFullscreen === 'function', orientation: false, close: false};
 bridge = createBridgeSession({
+  provider: window.gandiHostBridgeV2,
   stage: {width: config.width, height: config.height},
   visible: document.visibilityState !== 'hidden',
   capabilities: bridgeCapabilities,
@@ -143,7 +145,7 @@ bridge = createBridgeSession({
   }
 });
 let closeBridge: (() => void) | undefined;
-document.addEventListener('visibilitychange', () => {if (!config.desktop) bridge?.visibility(document.visibilityState !== 'hidden');});
+document.addEventListener('visibilitychange', () => {if (!config.desktop || !window.blockDesktop?.onVisibility) bridge?.visibility(!document.hidden);});
 const command = (type: string, value?: boolean) => port?.postMessage({type, value});
 const setMenu = (open: boolean) => {
   panel.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
@@ -191,6 +193,10 @@ function controls() {
 async function act(action: string) {
   if (action === 'pause' && config.showPauseButton === false) return;
   if (action === 'fullscreen') {
+    if (config.desktop && window.blockDesktop) {
+      const app=await window.blockDesktop.appState();
+      await window.blockDesktop.appControl('app.fullscreen',{enabled:!app.fullscreen});return;
+    }
     try {if (document.fullscreenElement) await document.exitFullscreen(); else await root.requestFullscreen();} catch {}
   } else if (action === 'pause') {
     const paused = state !== 'paused';

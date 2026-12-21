@@ -1,9 +1,10 @@
 mod bridge;
+#[cfg(mobile)]
+mod mobile;
 mod package;
 use package::Site;
 use std::sync::{Arc, Mutex};
 use tauri::{http::Response, WebviewUrl, WebviewWindowBuilder};
-#[cfg(desktop)]
 use tauri::{Manager, WebviewWindow};
 
 #[cfg(any(windows, target_os = "android"))]
@@ -23,9 +24,9 @@ fn allowed_navigation(url: &tauri::Url) -> bool {
             ))
 }
 
-#[cfg(desktop)]
 struct Control {
     token: String,
+    #[cfg(desktop)]
     escape: String,
 }
 
@@ -37,7 +38,10 @@ fn control(
     token: String,
     action: String,
 ) -> Result<bool, String> {
-    if token != state.token || window.label() != "main" {
+    if token != state.token
+        || window.label() != "main"
+        || window.url().map_err(|_| "Denied")?.as_str() != HOST
+    {
         return Err("Denied".into());
     }
     let fullscreen = window.is_fullscreen().map_err(|e| e.to_string())?;
@@ -45,6 +49,18 @@ fn control(
         "state" => return Ok(fullscreen),
         "enter" | "leave" => window.set_fullscreen(action == "enter"),
         "close" => window.close(),
+        "portrait" | "landscape" | "auto" => {
+            if fullscreen {
+                return Err("Leave fullscreen before resizing".into());
+            }
+            let size = window.inner_size().map_err(|e| e.to_string())?;
+            let swap = action != "auto" && (size.width > size.height) != (action == "landscape");
+            if swap {
+                window.set_size(tauri::PhysicalSize::new(size.height, size.width))
+            } else {
+                Ok(())
+            }
+        }
         "escape" => match (state.escape.as_str(), fullscreen) {
             ("unfullscreen-only" | "unfullscreen-or-exit", true) => window.set_fullscreen(false),
             ("exit-only" | "unfullscreen-or-exit", _) => window.close(),
@@ -99,19 +115,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .replace("__BRIDGE_TOKEN__", &token)
     });
     let builder = builder.manage(bridge::Bridge::new(config.bridge, token.clone()));
-    #[cfg(mobile)]
-    let builder = builder.invoke_handler(tauri::generate_handler![bridge::service]);
-    #[cfg(desktop)]
     let preload = include_str!("preload.js")
+        .replace("__PLATFORM__", std::env::consts::OS)
         .replace("__CONTROL_TOKEN__", &token)
         .replace("__HOST_URL__", HOST);
+    let builder = builder.manage(Control {
+        token,
+        #[cfg(desktop)]
+        escape: config.escape_behavior,
+    });
     #[cfg(desktop)]
-    let builder = builder
-        .manage(Control {
-            token,
-            escape: config.escape_behavior,
-        })
-        .invoke_handler(tauri::generate_handler![control, bridge::service]);
+    let builder = builder.invoke_handler(tauri::generate_handler![control, bridge::service]);
+    #[cfg(mobile)]
+    let builder =
+        builder.invoke_handler(tauri::generate_handler![mobile::control, bridge::service]);
     builder
         .register_uri_scheme_protocol("gandi", move |_, request| {
             serve(&host, request.uri().path(), false)
@@ -123,6 +140,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let window =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(HOST.parse()?))
                     .use_https_scheme(true)
+                    .initialization_script(preload)
                     .on_navigation(allowed_navigation);
             let window = if let Some(script) = script {
                 window.initialization_script(script)
@@ -141,7 +159,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     .maximized(config.window_mode == "maximize")
                     .decorations(config.window_controls != "frameless")
                     .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
-                    .initialization_script(preload)
             };
             window.build()?;
             Ok(())

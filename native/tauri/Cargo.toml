@@ -9,6 +9,7 @@ name = "gandi_player_lib"
 crate-type = ["lib", "staticlib", "cdylib"]
 
 [build-dependencies]
+cc = "1"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
@@ -23,6 +24,11 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 base64 = "0.22"
 ed25519-dalek = "2"
 serde_jcs = "0.1"
+sha2 = "0.10"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 rfd = "0.15"

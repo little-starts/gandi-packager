@@ -1,13 +1,16 @@
-/** Minimal app-control bridge contract (fullscreen, orientation, close, visibility, stage size). */
-export type BridgeOperation = 'bridge.snapshot' | 'bridge.stage' | 'app.fullscreen' | 'app.orientation' | 'app.close';
+export const bridgeV2Operations = ['bridge.snapshot','bridge.stage','app.fullscreen','app.orientation','app.close',
+  'account.login','account.logout','account.refresh','update.check','update.download','update.cancel','update.restart',
+  'ui.setReady','ui.configure','ui.commit','ui.cancel'] as const;
+export type BridgeOperation = typeof bridgeV2Operations[number];
 export interface BridgeCall {requestId:string; operation:BridgeOperation; payload?:unknown}
 export interface BridgeResult {
   requestId:string; status:'success'|'cancelled'|'failed'|'unsupported'|'busy'; code?:string; value?:unknown;
 }
-export interface BridgeEvent {sessionId:string; seq:number; type:string; requestId?:string; value:unknown}
+export interface BridgeEvent {sessionId:string; seq:number; type:string; requestId?:string; dialogId?:string; value:unknown}
 export interface BridgeSnapshot {
   version:2; sessionId:string; seq:number; packaged:boolean;
-  capabilities:{fullscreen:boolean;orientation:boolean;close:boolean};
+  capabilities:{fullscreen:boolean;orientation:boolean;close:boolean;account?:boolean;update?:boolean;componentUI?:boolean};
+  account?:unknown; update?:unknown;
   stage:{width:number;height:number}; visible:boolean;
 }
 export interface GandiBridgeV2 {
@@ -16,10 +19,9 @@ export interface GandiBridgeV2 {
   request(input:BridgeCall):Promise<BridgeResult>;
   subscribe(listener:(event:BridgeEvent)=>void):()=>void;
 }
-export const bridgeV2Operations:readonly string[] = ['bridge.snapshot','bridge.stage','app.fullscreen','app.orientation','app.close'];
 export const bridgeV2Limit = 64*1024;
 /** Host ceiling; Window/Worker transports retain reply grace beyond this. */
-export const bridgeV2Timeout = (_operation:string):number => 35000;
+export const bridgeV2Timeout = (operation:string):number => operation==='account.login'?300000:operation==='update.download'?1800000:35000;
 /** Copy JSON across the boundary; reject cycles, non-JSON values and prototype keys. */
 export function bridgeJSON<T>(input:T):T {
   const seen=new Set<object>();

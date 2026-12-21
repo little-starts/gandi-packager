@@ -1,11 +1,13 @@
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use ed25519_dalek::{Signature, VerifyingKey};
+use futures_util::future::{AbortHandle, Abortable};
 use reqwest::{
     cookie::{CookieStore, Jar},
     Client, Url,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
+mod updater;
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
@@ -56,7 +58,8 @@ mod tests {
                             url: bad.into(),
                             method: "GET".into(),
                             headers: HashMap::new(),
-                            body: None
+                            body: None,
+                            credentials: None
                         })
                         .await,
                     Err(DENIED)
@@ -115,11 +118,24 @@ struct Update {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Request {
+    Task {
+        id: u64,
+        request: Box<Request>,
+    },
+    Cancel {
+        id: u64,
+    },
+    Download {
+        release: String,
+    },
+    Progress,
+    Restart,
     Request {
         url: String,
         method: String,
         headers: HashMap<String, String>,
         body: Option<String>,
+        credentials: Option<String>,
     },
     Cookies {
         url: String,
@@ -136,6 +152,9 @@ pub struct Bridge {
     token: String,
     policy: Option<Policy>,
     jar: Mutex<Arc<Jar>>,
+    anonymous: Mutex<Arc<Jar>>,
+    tasks: Mutex<HashMap<u64, AbortHandle>>,
+    updater: updater::Updater,
 }
 
 fn allowed(raw: &str, origins: &[String]) -> Result<Url> {
@@ -180,6 +199,9 @@ impl Bridge {
             policy,
             token,
             jar: Mutex::default(),
+            anonymous: Mutex::default(),
+            tasks: Mutex::default(),
+            updater: updater::Updater::default(),
         }
     }
 
@@ -187,9 +209,15 @@ impl Bridge {
         let policy = self.policy.as_ref().ok_or(DENIED)?;
         let jar = self.jar.lock().unwrap().clone();
         match request {
+            Request::Task { .. }
+            | Request::Cancel { .. }
+            | Request::Download { .. }
+            | Request::Restart
+            | Request::Progress => Err(DENIED),
             Request::Clear => {
                 // In-flight replies retain the old jar and cannot restore a logged-out session.
                 *self.jar.lock().unwrap() = Arc::default();
+                *self.anonymous.lock().unwrap() = Arc::default();
                 Ok(Value::Null)
             }
             Request::Cookies { url } => {
@@ -211,6 +239,7 @@ impl Bridge {
                 method,
                 headers,
                 body,
+                credentials,
             } => {
                 let session = allowed(&url, &policy.session_origins).is_ok();
                 let url = allowed(
@@ -228,8 +257,14 @@ impl Bridge {
                 {
                     return Err(DENIED);
                 }
-                let mut req = client(session.then_some(jar))?
-                    .request(method.parse().map_err(|_| DENIED)?, url);
+                let cookies = match credentials.as_deref() {
+                    Some("omit") => None,
+                    Some("anonymous") if !session => Some(self.anonymous.lock().unwrap().clone()),
+                    Some("include") if session => Some(jar),
+                    None => session.then_some(jar),
+                    _ => return Err(DENIED),
+                };
+                let mut req = client(cookies)?.request(method.parse().map_err(|_| DENIED)?, url);
                 for (key, value) in headers {
                     if matches!(
                         key.to_ascii_lowercase().as_str(),
@@ -269,16 +304,7 @@ impl Bridge {
             }
             Request::CheckUpdate => {
                 let cfg = policy.update.as_ref().ok_or(DENIED)?;
-                let url = allowed(&cfg.manifest_url, &cfg.allowed_origins)?;
-                let response = client(None)?
-                    .get(url)
-                    .send()
-                    .await
-                    .map_err(|_| "Network error")?;
-                if response.status() != 200 {
-                    return Err(INVALID);
-                }
-                verify(&read(response, 262144).await?, cfg)
+                Ok(updater::manifest(cfg).await?.0)
             }
         }
     }
@@ -297,7 +323,46 @@ pub async fn service(
     {
         return Err(DENIED);
     }
-    state.dispatch(request).await
+    match request {
+        Request::Cancel { id } => {
+            if let Some(task) = state.tasks.lock().unwrap().get(&id) {
+                task.abort();
+            }
+            Ok(Value::Null)
+        }
+        Request::Task { id, request } => {
+            let (handle, listener) = AbortHandle::new_pair();
+            {
+                let mut tasks = state.tasks.lock().unwrap();
+                if tasks.len() >= 64 || tasks.contains_key(&id) {
+                    return Err(DENIED);
+                }
+                tasks.insert(id, handle);
+            }
+            let result = Abortable::new(
+                async {
+                    match *request {
+                        Request::Download { release } => {
+                            let cfg = state
+                                .policy
+                                .as_ref()
+                                .and_then(|p| p.update.as_ref())
+                                .ok_or(DENIED)?;
+                            state.updater.download(&window, cfg, release).await
+                        }
+                        other => state.dispatch(other).await,
+                    }
+                },
+                listener,
+            )
+            .await;
+            state.tasks.lock().unwrap().remove(&id);
+            result.unwrap_or(Err("Cancelled"))
+        }
+        Request::Progress => Ok(state.updater.progress()),
+        Request::Restart => state.updater.restart(&window).await,
+        other => state.dispatch(other).await,
+    }
 }
 
 fn verify(bytes: &[u8], cfg: &Update) -> Result<Value> {
@@ -366,6 +431,9 @@ fn verify(bytes: &[u8], cfg: &Update) -> Result<Value> {
     let release = payload["releaseId"].as_str().ok_or(INVALID)?;
     let notes = payload["notes"].as_str().ok_or(INVALID)?;
     if version.is_empty()
+        || version.len() > 320
+        || notes.len() > 65536
+        || release.len() > 128
         || release.is_empty()
         || (cfg.current["releaseId"] == release
             && (cfg.current["sequence"] != sequence || cfg.current["version"] != version))

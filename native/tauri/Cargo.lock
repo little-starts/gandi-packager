@@ -1292,7 +1292,10 @@ name = "gandi-player"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "cc",
  "ed25519-dalek",
+ "futures-util",
+ "jni",
  "mime_guess",
  "percent-encoding",
  "reqwest 0.12.28",
@@ -1300,6 +1303,7 @@ dependencies = [
  "serde",
  "serde_jcs",
  "serde_json",
+ "sha2 0.10.9",
  "tauri",
  "tauri-build",
  "uuid",

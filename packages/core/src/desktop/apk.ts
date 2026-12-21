@@ -26,7 +26,7 @@ export async function generateAndroidSigningKey(): Promise<AndroidSigningKey> {
 const invalid = (): never => {throw new PackagerError('TAURI_TEMPLATE', 'Invalid Android template manifest.');};
 
 /** aapt2 binary XML. Append replacements to the pool, retaining every resource-map index. */
-export function androidManifest(bytes: Uint8Array, id: string, label: string, version: string, code: number, orientation: string) {
+export function androidManifest(bytes: Uint8Array, id: string, label: string, version: string, code: number, orientation: string, updates=false) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const u16 = (i: number) => v.getUint16(i, true), u32 = (i: number) => v.getUint32(i, true);
   if (u32(0) !== 0x80003 || u32(4) !== bytes.length || u32(8) !== 0x1c0001 || u32(20)) invalid();
@@ -58,12 +58,18 @@ export function androidManifest(bytes: Uint8Array, id: string, label: string, ve
   replace(strings.indexOf('GandiTemplateLabel') >>> 0, label);
   strings.forEach((s, i) => {if (s.startsWith(marker + '.')) replace(i, id + s.slice(marker.length));});
   const required = new Set(['versionCode', 'versionName', 'screenOrientation']);
+  let removeStart=-1,removeEnd=-1;
   for (let pos = end; pos < bytes.length; pos += u32(pos + 4)) {
     if (u32(pos + 4) < 8 || pos + u32(pos + 4) > bytes.length) invalid();
+    if(removeStart>=0 && removeEnd<0){
+      if(u16(pos)!==0x103 || strings[u32(pos+20)]!=='uses-permission')invalid();
+      removeEnd=pos+u32(pos+4);
+    }
     if (u16(pos) !== 0x102) continue;
     const tag = strings[u32(pos + 20)];
     for (let i = 0; i < u16(pos + 28); i++) {
       const attr = pos + 16 + u16(pos + 24) + i * u16(pos + 26), name = strings[u32(attr + 4)];
+      if(!updates && tag==='uses-permission' && name==='name' && strings[u32(attr+16)]==='android.permission.REQUEST_INSTALL_PACKAGES')removeStart=pos;
       if (tag === 'manifest' && name === 'versionName') replace(u32(attr + 16), version);
       else if (tag === 'manifest' && name === 'versionCode') v.setUint32(attr + 16, code, true);
       else if (tag === 'activity' && name === 'screenOrientation') v.setInt32(attr + 16, ['landscape', 'portrait'].indexOf(orientation), true);
@@ -73,11 +79,15 @@ export function androidManifest(bytes: Uint8Array, id: string, label: string, ve
   }
   if (required.size) invalid();
   while (appended.length % 4) appended.push(0);
-  v.setUint32(4, bytes.length + appended.length, true);
+  if(removeEnd<removeStart)invalid();
+  const size=bytes.length+appended.length-(removeEnd-removeStart);
+  v.setUint32(4, size, true);
   v.setUint32(12, end - 8 + appended.length, true);
   v.setUint32(24, u32(24) & ~1, true); // no longer sorted
-  const output = new Uint8Array(bytes.length + appended.length);
-  output.set(bytes.subarray(0, end)); output.set(appended, end); output.set(bytes.subarray(end), end + appended.length);
+  const output = new Uint8Array(size);
+  output.set(bytes.subarray(0, end)); output.set(appended, end);
+  output.set(bytes.subarray(end,removeStart<0?bytes.length:removeStart), end + appended.length);
+  if(removeEnd>=0)output.set(bytes.subarray(removeEnd),removeStart+appended.length);
   return output;
 }
 

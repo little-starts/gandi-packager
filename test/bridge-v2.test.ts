@@ -21,6 +21,24 @@ it('connects over a real port and takes snapshots with app-control capabilities 
   } finally {client.dispose(); stop(); host.dispose();}
 });
 
+it('relays optional host operations and dialog events through both worker and guest ports',async()=>{
+  let notify!: (type:string,value:unknown,extra?:{dialogId?:string})=>void;
+  const host=createBridgeSession({stage:{width:480,height:360},visible:true,capabilities:{fullscreen:false,close:false,orientation:false},
+    invoke:async()=>({status:'unsupported'}),provider:{snapshot:()=>({capabilities:{account:true,componentUI:true},account:{state:'signed-out'}}),
+      subscribe(fn){notify=fn;return ()=>{};},async invoke(call){notify('ui.prepare',{kind:'login'},{dialogId:call.requestId});return {status:'success'};}}});
+  const main=createBridgeV2Client(),worker=createBridgeV2Client(),a=new MessageChannel(),b=new MessageChannel();
+  const close=serveBridgeV2(a.port1,host),relay=serveBridgeV2(b.port1,{request:main.request,subscribe:main.api.subscribe});
+  main.connect(a.port2);worker.connect(b.port2);
+  const events:BridgeEvent[]=[];worker.api.subscribe(event=>events.push(event));
+  try {
+    expect(await worker.api.snapshot()).toMatchObject({account:{state:'signed-out'},capabilities:{account:true}});
+    expect(await worker.api.request({requestId:'login',operation:'account.login'})).toMatchObject({status:'success'});
+    expect(events[0]).toMatchObject({type:'ui.prepare',dialogId:'login'});
+    expect(await worker.api.request({requestId:'update',operation:'update.check'})).toMatchObject({status:'unsupported'});
+    expect(await worker.api.request({requestId:'bad',operation:'ui.configure',payload:{dialogId:'x'}})).toMatchObject({code:'INVALID_ARGUMENT'});
+  } finally {worker.dispose();relay();main.dispose();close();host.dispose();}
+});
+
 it('deduplicates pending/completed commands and rejects conflicting or evicted request IDs', async () => {
   let release!: () => void; const started = vi.fn();
   const {host, invoke} = fixture(vi.fn(async () => {started(); await new Promise<void>(resolve => {release = resolve;}); return {status: 'success'};}));
