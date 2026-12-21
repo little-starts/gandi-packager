@@ -13,7 +13,7 @@ import {androidManifest, generateAndroidSigningKey, signAndroid, type AndroidSig
 import type {TauriTargetOptions} from './tauri';
 import license from '../../LICENSE?raw';
 
-export interface TauriMobileOptions extends Pick<TauriTargetOptions, 'loadShell' | 'sha256' | 'settings' | 'plugins'> {
+export interface TauriMobileOptions extends Pick<TauriTargetOptions, 'loadShell' | 'sha256' | 'settings' | 'plugins' | 'integration'> {
   platform: 'android' | 'ios';
   android?: AndroidSettings;
   ios?: IOSSettings;
@@ -45,16 +45,18 @@ export function createTauriMobileTarget(options: TauriMobileOptions): ExportTarg
       validateIOSExecutable(files.player);
     }
     onProgress?.({phase: 'export', completed: 0, total: 2, message: 'archive-project'});
-    const site = await webOutput(project, 'zip-one-asset', true, true, options.plugins, signal, identifier);
+    const integration = await options.integration?.(project, version);
+    const site = await webOutput(project, 'zip-one-asset', true, true, options.plugins, signal, identifier, integration);
     for (const [path, data] of Object.entries(site.files)) {
       safePath(path);
       if (data.length > 512 * 1024 * 1024) throw new PackagerError('TAURI_SITE', `Resource exceeds 512 MiB: ${path}`);
     }
     const prefix = android ? 'assets/' : '';
     files[prefix + 'game.zip'] = await zipFiles(site.files, signal);
-    files[prefix + 'app.json'] = utf8.encode(JSON.stringify({schemaVersion: 1, identifier, name, version,
+    files[prefix + 'app.json'] = utf8.encode(JSON.stringify({schemaVersion: 1, bridge: integration?.bridge, identifier, name, version,
       width: project.options.width, height: project.options.height, fullscreen: mobile.fullscreen,
       windowMode: settings.windowMode, windowControls: settings.windowControls, escapeBehavior: settings.escapeBehavior}));
+    if (files[prefix + 'app.json'].length > 65536) throw new PackagerError('TAURI_SITE', 'Application configuration exceeds 64 KiB.');
     files[prefix + 'NATIVE-LICENSE.txt'] = utf8.encode(license);
     const icon = project.icon && decodeApplicationIcon(project.icon);
     const warnings = project.runtime.manifest.distribution === 'review-required' ? ['Runtime license review is pending; local validation only.'] : [];

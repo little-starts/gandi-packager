@@ -84,6 +84,7 @@ it.each(['x64','arm64'] as const)('assembles a pinned %s template with an indepe
   shell.set([77,90]); shell[60] = 64;
   shell.set([80,69,0,0,100,architecture === 'arm64' ? 170 : 134], 64); shell.set([11,2], 88);
   const options = {architecture, sha256: await sha256(shell), loadShell: async () => shell, identifier: 'org.example.test',
+    integration: async () => architecture === 'arm64' ? undefined : ({hostScript:'hostOnly()', guestScript:'guestOnly()', metadata:{title:'</script>'}, bridge:{origins:['https://example.org']}}),
     plugins: [{id: 'sample', transformSite(files: Record<string, Uint8Array>) {files['extra.txt'] = encode('hook');}}]};
   const target = createTauriTarget(options);
   const engine = createPackager({runtimes: [{id: 'gandi3', load: runtime}], targets: [target]});
@@ -105,6 +106,13 @@ it.each(['x64','arm64'] as const)('assembles a pinned %s template with an indepe
   expect(decode(files['index.html'])).toContain(config.identifier);
   expect(decode(files['game.html'])).toContain('gandi-packager-config');
   expect(files['extra.txt']).toEqual(encode('hook'));
+  expect(config.bridge).toEqual(architecture === 'arm64' ? undefined : {origins:['https://example.org']});
+  if (architecture === 'x64') {
+    expect(decode(files['index.html'])).toContain(btoa('hostOnly()'));
+    expect(decode(files['index.html'])).toContain('\\u003c/script>');
+    expect(decode(files['game.html'])).not.toContain(btoa('hostOnly()'));
+    expect(decode(files['game.html'])).toContain(btoa('guestOnly()'));
+  }
   shell[100]++;
   await expect(engine.export(prepared, target.id)).rejects.toMatchObject({code:'TAURI_TEMPLATE'});
 });

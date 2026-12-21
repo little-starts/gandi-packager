@@ -28,7 +28,7 @@ function appendFragment(parent: Element, markup: string): void {
 }
 
 /** One structural serializer serves inline and directory outputs. */
-function gameDocument(project: PreparedProject, payload: {resource:string} | {files:Array<{name:string;resource:string}>}): string {
+function gameDocument(project: PreparedProject, payload: {resource:string} | {files:Array<{name:string;resource:string}>}, guestScript?: string): string {
   const document = parse('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>');
   const html = document.childNodes.find(node => 'tagName' in node && node.tagName === 'html') as Element;
   const head = html.childNodes.find(node => 'tagName' in node && node.tagName === 'head') as Element;
@@ -47,6 +47,7 @@ function gameDocument(project: PreparedProject, payload: {resource:string} | {fi
   };
   tree.appendChild(body, content('script', escapeJSON(config), {id: 'gandi-packager-config', type: 'application/json'}));
   // Bootstrap executes inside the opaque guest, then requests the packaged VM.
+  if (guestScript) tree.appendChild(body, create('script', {src: `data:text/javascript;base64,${base64(utf8.encode(guestScript))}`}));
   tree.appendChild(body, create('script', {src: `data:text/javascript;base64,${base64(utf8.encode(bootstrapScript))}`}));
   tree.appendChild(body, content('noscript', 'JavaScript is required to run this project.'));
   return serialize(document);
@@ -60,7 +61,8 @@ export async function webOutput(
   gameFile = false,
   plugins: PackagerPlugin[] = [],
   signal?: AbortSignal,
-  storageNamespace?: string
+  storageNamespace?: string,
+  integration?: {guestScript?: string; hostScript?: string; metadata?: unknown}
 ) {
   if (gameFile && !desktop) throw new PackagerError('DESKTOP_TARGET', 'A separate game document requires a desktop target.');
   const inject: SiteInjection | undefined = project.inject;
@@ -90,7 +92,7 @@ export async function webOutput(
     await add(file.path, file.data, file.mediaType || mime[file.path.split('.').pop()!.toLowerCase()] || 'application/octet-stream');
   }
   if (!Object.hasOwn(files, project.runtime.manifest.entry)) throw new PackagerError('RUNTIME_ENTRY', 'Runtime entry is missing.');
-  const game = gameDocument(project, payload);
+  const game = gameDocument(project, payload, integration?.guestScript);
   if (gameFile) await add('game.html', utf8.encode(game), 'text/html');
   const doc = parse('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>');
   const html = doc.childNodes.find(node => 'tagName' in node && node.tagName === 'html') as Element;
@@ -117,6 +119,8 @@ export async function webOutput(
     tree.appendChild(body, create('script', {src: `data:text/javascript;base64,${base64(utf8.encode(script))}`}));
   }
   if (inject?.bodyHtml) appendFragment(body, inject.bodyHtml);
+  if (integration?.metadata !== undefined) tree.appendChild(body, content('script', escapeJSON(integration.metadata), {id: 'block-integration-config', type: 'application/json'}));
+  if (integration?.hostScript) tree.appendChild(body, create('script', {src: `data:text/javascript;base64,${base64(utf8.encode(integration.hostScript))}`}));
   tree.appendChild(body, create('script', {src: `data:text/javascript;base64,${base64(new TextEncoder().encode(hostScript))}`}));
   const document = serialize(doc);
   if (inline) {

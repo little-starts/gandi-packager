@@ -1,3 +1,4 @@
+mod bridge;
 mod package;
 use package::Site;
 use std::sync::{Arc, Mutex};
@@ -84,14 +85,22 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     let (config, site) = Site::bundle(&std::env::current_exe()?)?;
     #[cfg(target_os = "ios")]
-    let (_, site) = Site::resources(std::env::current_exe()?.parent().ok_or("Missing bundle")?)?;
+    let (config, site) =
+        Site::resources(std::env::current_exe()?.parent().ok_or("Missing bundle")?)?;
     #[cfg(target_os = "android")]
-    let (_, site) = Site::apk(std::path::Path::new(&std::env::var("GANDI_APK")?))?;
+    let (config, site) = Site::apk(std::path::Path::new(&std::env::var("GANDI_APK")?))?;
     let host = Arc::new(Mutex::new(site));
     let guest = host.clone();
     let builder = tauri::Builder::default();
-    #[cfg(desktop)]
     let token = uuid::Uuid::new_v4().to_string();
+    let script = config.bridge.as_ref().map(|_| {
+        include_str!("bridge.js")
+            .replace("__HOST_URL__", HOST)
+            .replace("__BRIDGE_TOKEN__", &token)
+    });
+    let builder = builder.manage(bridge::Bridge::new(config.bridge, token.clone()));
+    #[cfg(mobile)]
+    let builder = builder.invoke_handler(tauri::generate_handler![bridge::service]);
     #[cfg(desktop)]
     let preload = include_str!("preload.js")
         .replace("__CONTROL_TOKEN__", &token)
@@ -102,7 +111,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             token,
             escape: config.escape_behavior,
         })
-        .invoke_handler(tauri::generate_handler![control]);
+        .invoke_handler(tauri::generate_handler![control, bridge::service]);
     builder
         .register_uri_scheme_protocol("gandi", move |_, request| {
             serve(&host, request.uri().path(), false)
@@ -115,6 +124,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(HOST.parse()?))
                     .use_https_scheme(true)
                     .on_navigation(allowed_navigation);
+            let window = if let Some(script) = script {
+                window.initialization_script(script)
+            } else {
+                window
+            };
             #[cfg(desktop)]
             let window = {
                 let dir = app.path().app_local_data_dir()?.join(config.identifier);

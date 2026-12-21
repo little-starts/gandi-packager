@@ -11,6 +11,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
+    pub bridge: Option<crate::bridge::Policy>,
     pub schema_version: u32,
     pub identifier: String,
     pub name: String,

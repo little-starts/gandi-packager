@@ -2,7 +2,7 @@ import {zipFiles} from '../archive';
 import {downloadName, safePath, sha256, utf8} from '../bytes';
 import {checkAbort, PackagerError} from '../errors';
 import {webOutput} from '../html';
-import type {ExportTarget, PackagerPlugin, TaskContext} from '../types';
+import type {ExportTarget, PackagerPlugin, PreparedProject, TaskContext} from '../types';
 import {validateElectronSettings, type ElectronSettings} from './electron';
 import {installWindowsIcon} from './icon';
 import {desktopIcon} from './icon-raster';
@@ -17,6 +17,16 @@ export const tauriMacTargetId = 'tauri-mac-universal';
 export const tauriLinuxTargetId = 'tauri-linux-x64';
 export const tauriLinuxArm64TargetId = 'tauri-linux-arm64';
 export interface TauriTargetOptions {
+  /** Trusted build code only. Never deserialize scripts or grants from project data. */
+  integration?(project: PreparedProject, version: string): Promise<{
+    hostScript?: string; guestScript?: string; metadata?: unknown;
+    bridge?: {
+      origins?: string[]; sessionOrigins?: string[];
+      update?: {manifestURL: string; publicKey: string; allowedOrigins: string[]; appId: string;
+        platform: string; arch: string; format?: string; protocol: number;
+        current: {sequence: number; releaseId: string; version: string}};
+    };
+  } | undefined>;
   platform?: 'win32' | 'darwin' | 'linux';
   architecture?: 'x64' | 'arm64' | 'universal';
   /** Pinned by the trusted packager, never read from the project. */
@@ -94,7 +104,8 @@ export function createTauriTarget(options: TauriTargetOptions): ExportTarget {
     if (mac) validateUniversalExecutable(shell);
     checkAbort(context.signal);
     context.onProgress?.({phase: 'export', completed: 0, total: 1, message: 'archive-project'});
-    const {files} = await webOutput(project, 'zip-one-asset', true, true, options.plugins, context.signal, identifier);
+    const integration = await options.integration?.(project, settings.version);
+    const {files} = await webOutput(project, 'zip-one-asset', true, true, options.plugins, context.signal, identifier, integration);
     if (!files['index.html'] || !files['game.html']) throw new PackagerError('TAURI_SITE', 'Missing player documents.');
     for (const [path, data] of Object.entries(files)) {
       safePath(path);
@@ -102,9 +113,10 @@ export function createTauriTarget(options: TauriTargetOptions): ExportTarget {
     }
     const zip = await zipFiles(files, context.signal);
     checkAbort(context.signal);
-    const json = utf8.encode(JSON.stringify({schemaVersion: 1, identifier, name: settings.packageName,
+    const json = utf8.encode(JSON.stringify({schemaVersion: 1, bridge: integration?.bridge, identifier, name: settings.packageName,
       version: settings.version, width: project.options.width, height: project.options.height,
       windowMode: settings.windowMode, windowControls: settings.windowControls, escapeBehavior: settings.escapeBehavior}));
+    if (json.length > 65536) throw new PackagerError('TAURI_SITE', 'Application configuration exceeds 64 KiB.');
     const warnings = project.runtime.manifest.distribution === 'review-required' ? ['Runtime license review is pending; local validation only.'] : [];
     const name = downloadName(settings.packageName);
     if (mac) {
