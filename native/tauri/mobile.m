@@ -18,7 +18,7 @@ int player_control(void *ptr, const char *raw) {
         else if ([action isEqualToString:@"portrait"]) mask = UIInterfaceOrientationMaskPortrait;
         else return -1;
         if (!(mask & [app supportedInterfaceOrientationsForWindow:controller.view.window])) return -1;
-        [controller setNeedsUpdateOfSupportedInterfaceOrientationsUpdate];
+        [controller setNeedsUpdateOfSupportedInterfaceOrientations];
         [scene requestGeometryUpdateWithPreferences:[[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:mask] errorHandler:nil];
         return 1;
     }

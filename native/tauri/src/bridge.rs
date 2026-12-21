@@ -100,7 +100,7 @@ pub struct Policy {
     update: Option<Update>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 struct Update {
     #[serde(rename = "manifestURL")]

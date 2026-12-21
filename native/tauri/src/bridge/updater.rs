@@ -12,7 +12,7 @@ use tauri::Manager;
 pub(super) struct Updater {
     busy: AtomicBool,
     received: AtomicU64,
-    ready: Mutex<Option<(Temporary, String)>>,
+    ready: Mutex<Option<(Temporary, String, Value)>>,
 }
 struct Temporary(PathBuf);
 impl Drop for Temporary {
@@ -116,12 +116,12 @@ impl Updater {
         }
         output.sync_all().map_err(|_| INVALID)?;
         drop(output);
-        *self.ready.lock().unwrap() = Some((temp, hash));
+        *self.ready.lock().unwrap() = Some((temp, hash, info["release"].clone()));
         Ok(info["release"].clone())
     }
     pub(super) async fn restart(&self, window: &tauri::WebviewWindow) -> Result<Value> {
         let _guard = self.acquire()?;
-        let (temp, expected) = self.ready.lock().unwrap().take().ok_or(INVALID)?;
+        let (temp, expected, _release) = self.ready.lock().unwrap().take().ok_or(INVALID)?;
         let mut file = fs::File::open(&temp.0).map_err(|_| INVALID)?;
         let mut hash = Sha256::new();
         std::io::copy(&mut file, &mut hash).map_err(|_| INVALID)?;
@@ -130,7 +130,7 @@ impl Updater {
         }
         #[cfg(desktop)]
         {
-            install(file)?;
+            install(file, &_release)?;
             window.app_handle().exit(0);
         }
         #[cfg(target_os = "android")]
@@ -200,7 +200,7 @@ fn extract(file: fs::File, dir: &Path, mac: bool) -> Result<PathBuf> {
 }
 
 #[cfg(desktop)]
-fn install(file: fs::File) -> Result<()> {
+fn install(file: fs::File, release: &Value) -> Result<()> {
     let exe = std::env::current_exe().map_err(|_| INVALID)?;
     let mac = cfg!(target_os = "macos");
     let old = if mac {
@@ -224,11 +224,25 @@ fn install(file: fs::File) -> Result<()> {
         #[cfg(not(target_os = "macos"))]
         let check = crate::package::Site::open;
         let identity = |path: &Path| {
-            check(path)
-                .map(|(cfg, _)| cfg.identifier)
-                .map_err(|_| INVALID)
+            let (cfg, _) = check(path).map_err(|_| INVALID)?;
+            let mut update = cfg.bridge.and_then(|policy| policy.update).ok_or(INVALID)?;
+            update.format.get_or_insert_with(|| "zip".into());
+            update.allowed_origins.sort();
+            Ok::<_, &'static str>((cfg.identifier, update))
         };
-        if identity(old)? != identity(&next)? {
+        let (id, mut current) = identity(old)?;
+        let (next_id, candidate) = identity(&next)?;
+        if id != next_id
+            || release["sequence"].as_u64().ok_or(INVALID)?
+                <= current.current["sequence"].as_u64().ok_or(INVALID)?
+            || ["releaseId", "sequence", "version", "notes"]
+                .iter()
+                .any(|&key| candidate.current[key] != release[key])
+        {
+            return Err(INVALID);
+        }
+        current.current = candidate.current.clone();
+        if current != candidate {
             return Err(INVALID);
         }
         fs::rename(old, &backup).map_err(|_| "Cannot move current app")?;
