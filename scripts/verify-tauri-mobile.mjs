@@ -14,7 +14,7 @@ const target = createTauriMobileTarget({platform, loadShell: async () => shell, 
   ios: {bundleIdentifier: 'org.example.fixture', orientation: 'landscape'}});
 const data = new TextEncoder().encode('window.__blockProjectBytes.then(console.log)');
 const files = [{path: 'runtime.js', sha256: await sha256(data)}];
-const manifest = {schemaVersion: 1, id: 'gandi3', version: 'fixture', entry: 'runtime.js', capabilities: [], distribution: 'verified', notices: 'Fixture', files};
+const manifest = {schemaVersion: 1, id: 'gandi3', version: 'fixture', entry: 'runtime.js', capabilities: ['worker-bridge-v2'], distribution: 'verified', notices: 'Fixture', files};
 const api = createPackager({runtimes: [{id: manifest.id, load: async () => ({manifest, files: [{...files[0], data}]})}], targets: [target]});
 const prepared = await api.prepare(await api.inspect(new TextEncoder().encode('{"targets":[{"isStage":true}]}')),
   {player: {title: 'Mobile 测试'}, icon: readFileSync('native/tauri/icons/icon.png')});
