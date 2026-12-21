@@ -34,11 +34,10 @@ export function legacyControls(action: (action: string) => void) {
   const panel = menu.querySelector<HTMLElement>('#drawer')!;
   panel.classList.add('host-menu-panel'); panel.hidden = true;
   panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', '游戏控制');
-  const update = (paused: boolean) => {
+  const update = (paused: boolean, full = !!document.fullscreenElement) => {
     for (const [selector, hidden] of [['.pause-icon,.pause-text', paused], ['.play-icon,.play-text', !paused]] as const) {
       pause.querySelectorAll(selector).forEach(node => node.classList.toggle('hidden', hidden));
     }
-    const full = !!document.fullscreenElement;
     fullscreen.querySelectorAll('.enter-fullscreen-icon,.enter-fullscreen-text').forEach(node => node.classList.toggle('hidden', full));
     fullscreen.querySelectorAll('.exit-fullscreen-icon,.exit-fullscreen-text').forEach(node => node.classList.toggle('hidden', !full));
   };

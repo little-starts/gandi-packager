@@ -45,7 +45,7 @@ export function createTauriMobileTarget(options: TauriMobileOptions): ExportTarg
     }
     onProgress?.({phase: 'export', completed: 0, total: 2, message: 'archive-project'});
     const integration = await options.integration?.(project, version);
-    if(integration?.bridge) requireBridgeTemplate(android?files['lib/arm64-v8a/libgandi_player_lib.so']:files.player);
+    if(integration?.bridge) requireBridgeTemplate(android?files['lib/arm64-v8a/libgandi_player_lib.so']:files.player, project);
     if(android){
       if(integration?.bridge?.update && !options.signingKey) throw new PackagerError('ANDROID_KEY','Updates require a reusable signing key.');
       files['AndroidManifest.xml'] = androidManifest(files['AndroidManifest.xml'], id, name, version, versionCode, mobile.orientation,!!integration?.bridge?.update);

@@ -191,3 +191,6 @@ dbus-run-session -- xvfb-run -a node scripts/verify-tauri-linux.mjs
 - [Tauri 2 分发与签名](https://v2.tauri.app/distribute/)
 - [Tauri 2 平台依赖](https://v2.tauri.app/start/prerequisites/)
 - [Tauri 2 Capabilities](https://v2.tauri.app/security/capabilities/)
+### V2 integration and release artifacts
+
+Rebuild the Gandi runtime with `worker-bridge-v2` before enabling the host bridge. Desktop update manifests use `format: "zip"`: wrap the exported Windows EXE as the only root entry before hashing and signing. Use the exported Linux and macOS ZIPs directly. Android uses `format: "apk"`, the same signing key and an increasing version code. The embedded release ID, sequence, version and publisher policy must match the signed release; embedded notes, if supplied, must also match.

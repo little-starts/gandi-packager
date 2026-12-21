@@ -12,7 +12,7 @@ pub async fn control(
         || window.url().map_err(|_| "Denied")?.as_str() != HOST
         || !matches!(
             action.as_str(),
-            "state" | "enter" | "leave" | "auto" | "portrait" | "landscape" | "close"
+            "state" | "canOrient" | "enter" | "leave" | "auto" | "portrait" | "landscape" | "close"
         )
     {
         return Err("Denied".into());
@@ -21,7 +21,7 @@ pub async fn control(
 }
 
 pub async fn execute(window: &WebviewWindow, action: String) -> Result<bool, String> {
-    let query = action == "state";
+    let query = matches!(action.as_str(), "state" | "canOrient");
     let (tx, rx) = std::sync::mpsc::channel();
     window
         .with_webview(move |view| {

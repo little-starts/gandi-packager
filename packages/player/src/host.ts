@@ -131,7 +131,9 @@ bridge = createBridgeSession({
   initialize: () => appReady,
   async invoke(call: BridgeCall) {
     if (call.operation.startsWith('app.') && config.desktop && window.blockDesktop?.appControl) {
-      return window.blockDesktop.appControl(call.operation, call.payload ?? null);
+      const result = await window.blockDesktop.appControl(call.operation, call.payload ?? null);
+      if (call.operation === 'app.fullscreen') refreshFullscreen();
+      return result;
     }
     if (call.operation === 'app.fullscreen') {
       try {
@@ -148,12 +150,19 @@ let closeBridge: (() => void) | undefined;
 document.addEventListener('visibilitychange', () => {if (!config.desktop || !window.blockDesktop?.onVisibility) bridge?.visibility(!document.hidden);});
 const command = (type: string, value?: boolean) => port?.postMessage({type, value});
 const setMenu = (open: boolean) => {
+  if (open) refreshFullscreen();
   panel.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
   if (legacy) {panel.classList.toggle('show-menu', open); toggle.hidden = open;}
 };
 toggle.onclick = () => setMenu(panel.hidden);
 if (legacy) legacy.close.onclick = () => {setMenu(false); toggle.focus();};
-document.addEventListener('fullscreenchange', () => legacy?.update(state === 'paused'));
+function refreshFullscreen() {
+  if (legacy && config.desktop && window.blockDesktop) {
+    void window.blockDesktop.appState().then(app => legacy.update(state === 'paused', app.fullscreen), () => {});
+  } else legacy?.update(state === 'paused');
+}
+document.addEventListener('fullscreenchange', refreshFullscreen);
+window.addEventListener('resize', refreshFullscreen);
 document.addEventListener('pointerdown', event => {if (!menu.contains(event.target as Node)) setMenu(false);});
 document.addEventListener('keydown', event => {if (event.key === 'Escape' && !event.defaultPrevented) setMenu(false);});
 
@@ -183,7 +192,7 @@ function defaultMenu(): UINode {
   ]};
 }
 function controls() {
-  legacy?.update(state === 'paused');
+  refreshFullscreen();
   for (const button of panel.querySelectorAll<HTMLButtonElement>('button[data-action]')) {
     const action = button.dataset.action;
     button.disabled = (['start', 'stop'].includes(action!) && !['ready', 'playing', 'paused'].includes(state)) ||
@@ -195,7 +204,7 @@ async function act(action: string) {
   if (action === 'fullscreen') {
     if (config.desktop && window.blockDesktop) {
       const app=await window.blockDesktop.appState();
-      await window.blockDesktop.appControl('app.fullscreen',{enabled:!app.fullscreen});return;
+      await window.blockDesktop.appControl('app.fullscreen',{enabled:!app.fullscreen});refreshFullscreen();return;
     }
     try {if (document.fullscreenElement) await document.exitFullscreen(); else await root.requestFullscreen();} catch {}
   } else if (action === 'pause') {

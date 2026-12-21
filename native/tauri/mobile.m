@@ -5,6 +5,10 @@ int player_control(void *ptr, const char *raw) {
     UIApplication *app = UIApplication.sharedApplication;
     NSString *action = [NSString stringWithUTF8String:raw];
     if ([action isEqualToString:@"state"]) return app.statusBarHidden;
+    if ([action isEqualToString:@"canOrient"]) {
+        if (@available(iOS 16.0, *)) return 1;
+        return 0;
+    }
     if ([action isEqualToString:@"enter"] || [action isEqualToString:@"leave"]) {
         [app setStatusBarHidden:[action isEqualToString:@"enter"] withAnimation:UIStatusBarAnimationFade];
         return 1;

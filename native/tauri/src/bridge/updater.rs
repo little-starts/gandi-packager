@@ -135,6 +135,13 @@ impl Updater {
         }
         #[cfg(target_os = "android")]
         {
+            let installed = std::env::var_os("GANDI_APK").ok_or(INVALID)?;
+            validate_replacement(
+                Path::new(&installed),
+                &temp.0,
+                &_release,
+                crate::package::Site::apk,
+            )?;
             fs::rename(&temp.0, temp.0.with_file_name("player-update.apk")).map_err(|_| INVALID)?;
             crate::mobile::execute(window, "install".into())
                 .await
@@ -199,6 +206,49 @@ fn extract(file: fs::File, dir: &Path, mac: bool) -> Result<PathBuf> {
     root.ok_or(INVALID)
 }
 
+#[cfg(not(target_os = "ios"))]
+fn validate_replacement<E>(
+    old: &Path,
+    next: &Path,
+    release: &Value,
+    check: impl Fn(&Path) -> std::result::Result<(crate::package::Config, crate::package::Site), E>,
+) -> Result<()> {
+    let identity = |path: &Path| {
+        let (cfg, _) = check(path).map_err(|_| INVALID)?;
+        let mut update = cfg.bridge.and_then(|policy| policy.update).ok_or(INVALID)?;
+        update.format.get_or_insert_with(|| "zip".into());
+        update.allowed_origins.sort();
+        Ok::<_, &'static str>((cfg.identifier, update))
+    };
+    let (id, current) = identity(old)?;
+    let (next_id, candidate) = identity(next)?;
+    if id != next_id {
+        return Err(INVALID);
+    }
+    validate_release(current, candidate, release)
+}
+
+#[cfg(any(not(target_os = "ios"), test))]
+fn validate_release(mut current: Update, candidate: Update, release: &Value) -> Result<()> {
+    if release["sequence"].as_u64().ok_or(INVALID)?
+        <= current.current["sequence"].as_u64().ok_or(INVALID)?
+        || ["releaseId", "sequence", "version"]
+            .iter()
+            .any(|&key| candidate.current[key] != release[key])
+        || candidate
+            .current
+            .get("notes")
+            .map_or(false, |notes| notes != &release["notes"])
+    {
+        return Err(INVALID);
+    }
+    current.current = candidate.current.clone();
+    if current != candidate {
+        return Err(INVALID);
+    }
+    Ok(())
+}
+
 #[cfg(desktop)]
 fn install(file: fs::File, release: &Value) -> Result<()> {
     let exe = std::env::current_exe().map_err(|_| INVALID)?;
@@ -223,28 +273,7 @@ fn install(file: fs::File, release: &Value) -> Result<()> {
             |path: &Path| crate::package::Site::bundle(&path.join("Contents/MacOS/gandi-player"));
         #[cfg(not(target_os = "macos"))]
         let check = crate::package::Site::open;
-        let identity = |path: &Path| {
-            let (cfg, _) = check(path).map_err(|_| INVALID)?;
-            let mut update = cfg.bridge.and_then(|policy| policy.update).ok_or(INVALID)?;
-            update.format.get_or_insert_with(|| "zip".into());
-            update.allowed_origins.sort();
-            Ok::<_, &'static str>((cfg.identifier, update))
-        };
-        let (id, mut current) = identity(old)?;
-        let (next_id, candidate) = identity(&next)?;
-        if id != next_id
-            || release["sequence"].as_u64().ok_or(INVALID)?
-                <= current.current["sequence"].as_u64().ok_or(INVALID)?
-            || ["releaseId", "sequence", "version", "notes"]
-                .iter()
-                .any(|&key| candidate.current[key] != release[key])
-        {
-            return Err(INVALID);
-        }
-        current.current = candidate.current.clone();
-        if current != candidate {
-            return Err(INVALID);
-        }
+        validate_replacement(old, &next, release, check)?;
         fs::rename(old, &backup).map_err(|_| "Cannot move current app")?;
         if fs::rename(&next, old).is_err() {
             let _ = fs::rename(&backup, old);
@@ -306,4 +335,19 @@ pub(crate) fn cleanup_previous(app_id: &str) {
             std::thread::sleep(Duration::from_millis(200));
         }
     });
+}
+#[test]
+fn replacement_checks_embedded_version_and_publisher_even_for_apks() {
+    let policy = |sequence| -> Update {
+        serde_json::from_value(json!({"appId":"demo","platform":"android","arch":"arm64","format":"apk","protocol":2,
+            "current":{"sequence":sequence,"version":"2","releaseId":"r2"},"manifestURL":"https://example.org/manifest",
+            "allowedOrigins":["https://example.org"],"publicKey":"publisher"})).unwrap()
+    };
+    let release = json!({"sequence":2,"releaseId":"r2","version":"2","notes":""});
+    assert!(validate_release(policy(1), policy(2), &release).is_ok());
+    assert!(validate_release(policy(1), policy(1), &release).is_err());
+    assert!(validate_release(policy(2), policy(2), &release).is_err());
+    let mut changed = policy(2);
+    changed.public_key = "other".into();
+    assert!(validate_release(policy(1), changed, &release).is_err());
 }

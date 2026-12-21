@@ -16,7 +16,10 @@ export const tauriArm64TargetId = 'tauri-win-arm64';
 export const tauriMacTargetId = 'tauri-mac-universal';
 export const tauriLinuxTargetId = 'tauri-linux-x64';
 export const tauriLinuxArm64TargetId = 'tauri-linux-arm64';
-export function requireBridgeTemplate(shell:Uint8Array) {
+export function requireBridgeTemplate(shell:Uint8Array, project:PreparedProject) {
+  if (!project.runtime.manifest.capabilities.includes('worker-bridge-v2')) {
+    throw new PackagerError('RUNTIME_CAPABILITY','Rebuild the runtime with Worker Bridge V2 support.');
+  }
   const marker=utf8.encode('GANDI_HOST_BRIDGE_V2');
   for(let i=shell.indexOf(marker[0]);i>=0;i=shell.indexOf(marker[0],i+1)) {
     if(marker.every((byte,j)=>shell[i+j]===byte))return;
@@ -31,7 +34,8 @@ export interface TauriTargetOptions {
       origins?: string[]; sessionOrigins?: string[];
       update?: {manifestURL: string; publicKey: string; allowedOrigins: string[]; appId: string;
         platform: string; arch: string; format?: string; protocol: number;
-        current: {sequence: number; releaseId: string; version: string}};
+        /** Desktop releases use ZIP (wrap the single Windows EXE); Android uses APK. */
+        current: {sequence: number; releaseId: string; version: string; notes?: string}};
     };
   } | undefined>;
   platform?: 'win32' | 'darwin' | 'linux';
@@ -112,7 +116,7 @@ export function createTauriTarget(options: TauriTargetOptions): ExportTarget {
     checkAbort(context.signal);
     context.onProgress?.({phase: 'export', completed: 0, total: 1, message: 'archive-project'});
     const integration = await options.integration?.(project, settings.version);
-    if(integration?.bridge) requireBridgeTemplate(shell);
+    if(integration?.bridge) requireBridgeTemplate(shell, project);
     const {files} = await webOutput(project, 'zip-one-asset', true, true, options.plugins, context.signal, identifier, integration);
     if (!files['index.html'] || !files['game.html']) throw new PackagerError('TAURI_SITE', 'Missing player documents.');
     for (const [path, data] of Object.entries(files)) {

@@ -12,7 +12,7 @@ const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value
 const runtime = async (): Promise<RuntimeBundle> => {
   const data = new TextEncoder().encode('/* runtime */');
   const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data))).map(byte => byte.toString(16).padStart(2, '0')).join('');
-  return {manifest: {schemaVersion: 1, id: 'gandi3', version: '0.0.0', entry: 'runtime.js', capabilities: [], distribution: 'verified', notices: 'notices', files: [{path: 'runtime.js', sha256: digest}]},
+  return {manifest: {schemaVersion: 1, id: 'gandi3', version: '0.0.0', entry: 'runtime.js', capabilities: ['worker-bridge-v2'], distribution: 'verified', notices: 'notices', files: [{path: 'runtime.js', sha256: digest}]},
     files: [{path: 'runtime.js', data}]};
 };
 const project = encode({targets: [{isStage: true, name: 'Stage', variables: {}, lists: {}, broadcasts: {}, blocks: {}, comments: {}, costumes: [], sounds: []}], monitors: [], extensions: [], meta: {semver: '3.0.0'}});
@@ -90,6 +90,10 @@ it.each(['x64','arm64'] as const)('assembles a pinned %s template with an indepe
   const target = createTauriTarget(options);
   const engine = createPackager({runtimes: [{id: 'gandi3', load: runtime}], targets: [target]});
   const prepared = await engine.prepare(await engine.inspect(project), {player: {title: '测试作品'}});
+  if (architecture === 'x64') {
+    const old = {...prepared.runtime, manifest: {...prepared.runtime.manifest, capabilities: []}};
+    await expect(target.export({...prepared, runtime: old}, {})).rejects.toMatchObject({code: 'RUNTIME_CAPABILITY'});
+  }
   const {data, filename} = await engine.export(prepared, target.id);
   expect(filename).toBe(architecture === 'arm64' ? '测试作品-arm64.exe' : '测试作品.exe');
   const wrong = createTauriTarget({...options, architecture: architecture === 'x64' ? 'arm64' : 'x64'});

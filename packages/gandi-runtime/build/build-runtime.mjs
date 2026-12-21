@@ -260,7 +260,7 @@ const upstreamNotices = (lock.notices ?? [
 }).join('\n\n');
 const manifest = {schemaVersion: 1, id: 'gandi3', version: lock.commit,
   source: {repository: lock.repository, commit: lock.commit}, entry: 'runtime.js',
-  capabilities: ['scenes', 'library', 'tilemap', 'bundled-engines', 'execution-options', 'virtual-controls', 'costume-baking', 'costume-texture-limit', 'costume-preloading', 'window-behavior', 'packaged-runtime', 'player-stage-dom'], tools: {costumes: 'costume-tool.js'}, files,
+  capabilities: ['scenes', 'library', 'tilemap', 'bundled-engines', 'execution-options', 'virtual-controls', 'costume-baking', 'costume-texture-limit', 'costume-preloading', 'window-behavior', 'packaged-runtime', 'player-stage-dom', 'worker-bridge-v2'], tools: {costumes: 'costume-tool.js'}, files,
   notices: `Gandi 3 runtime and original ${editorPrefix} stage UI dependencies; source ${lock.repository} at ${lock.commit}.\n${lock.licenseReview}\n\n${upstreamNotices}\n\n${fxNotices ? `${fxNotices}\n\n` : ''}${hullNotice}`,
   distribution: 'review-required'};
 if (lock.compiledRelease) {
