@@ -1,3 +1,5 @@
+import {installWebViewCompat} from './webview-compat';
+installWebViewCompat();
 import {zipSync} from 'fflate';
 import {mergeElectronArchives} from './desktop/universal';
 import {encodeProject,inspectBytes,unpackProject} from './project-data';

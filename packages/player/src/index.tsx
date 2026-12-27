@@ -1,3 +1,5 @@
+import {installWebViewCompat} from '@gandi-packager/core/runtime-helpers';
+installWebViewCompat();
 import {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './player.css';

@@ -1,3 +1,5 @@
+import {installWebViewCompat} from '@gandi-packager/core/runtime-helpers';
+installWebViewCompat();
 import {zip} from 'fflate';
 import {installGandiTheme} from './gandi-theme';
 import {installBridgeV2Guest} from './bridge-v2-guest';

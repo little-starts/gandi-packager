@@ -45,5 +45,6 @@ export {
   type ProjectExtensionImportSlice,
   type ProjectExtensionManifest,
 } from './project-extension-manifest';
+export {installWebViewCompat, throwIfAborted} from './webview-compat';
 export type {CostumeRasterResult} from './costume-conversion';
 export type {PlayerOptions} from './types';

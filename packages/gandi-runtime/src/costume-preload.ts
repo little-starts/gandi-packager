@@ -1,3 +1,5 @@
+import {throwIfAborted} from '@gandi-packager/core/runtime-helpers';
+
 /** Adapter for the pinned Gandi renderer. Never changes its budgets or eviction rules. */
 export interface CostumePreloadReport {
   scenesLoaded: number; skins: number; decoded: number; empty: number; failed: number;
@@ -10,7 +12,7 @@ export interface CostumePreloadContext {
 }
 
 function check(signal: AbortSignal, renderer: any) {
-  signal.throwIfAborted();
+  throwIfAborted(signal);
   if (renderer.gl?.isContextLost()) throw new Error('Graphics context lost during costume preloading.');
 }
 function delay(signal: AbortSignal): Promise<void> {

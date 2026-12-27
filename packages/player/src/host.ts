@@ -1,3 +1,5 @@
+import {installWebViewCompat} from '@gandi-packager/core/runtime-helpers';
+installWebViewCompat();
 import {applyStyle, componentCSS, renderComponent, themeVariables} from './ui-components';
 import {applyMenuAppearance} from './host-appearance';
 import type {PlayerOptions, Presentation, UINode} from '@gandi-packager/core';

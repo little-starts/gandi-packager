@@ -1,3 +1,5 @@
+import {installWebViewCompat, throwIfAborted} from '@gandi-packager/core/runtime-helpers';
+installWebViewCompat();
 import {WKWebViewOptions} from './WKWebViewOptions';
 import {createTauriTarget, tauriTargetId, tauriArm64TargetId, tauriMacTargetId, tauriLinuxTargetId, tauriLinuxArm64TargetId, type TauriTargetOptions} from '@gandi-packager/core';
 import {createWKWebViewTarget, wkwebviewTargetId, wkwebviewShellFromURL, wkwebviewShellFromZIP, maximumWKWebViewShellBytes, type WKWebViewShellLoader} from '@gandi-packager/core';
@@ -378,7 +380,7 @@ export function PackagerApp({tauriMobileShells, tauriShell, tauriArm64Shell, tau
       const inspected = await engine().inspect(source, {signal: pending.signal, onProgress:event=>{
         if(controller.current===pending && !pending.signal.aborted)showProgress(event);
       }});
-      pending.signal.throwIfAborted();
+      throwIfAborted(pending.signal);
       if(controller.current!==pending)return;
       setProject(inspected); setFilename(source.name);
       setTauriIdentifier('');
@@ -398,7 +400,7 @@ export function PackagerApp({tauriMobileShells, tauriShell, tauriArm64Shell, tau
     const pending = begin('settings');
     try {
       if (file.size > maximumSettingsBytes) throw Error(locale === 'zh' ? '设置文件不能超过 6 MiB。' : 'Settings file exceeds 6 MiB.');
-      const text = await file.text(); pending.signal.throwIfAborted();
+      const text = await file.text(); throwIfAborted(pending.signal);
       const restored = readAuthoringSettings(text, settingsConstraints(), authoring);
       const {settings} = restored;
       if (controller.current !== pending) return;
@@ -443,7 +445,7 @@ export function PackagerApp({tauriMobileShells, tauriShell, tauriArm64Shell, tau
       }};
       const prepared = await api.prepare(project, {...taskContext, resolveAsset: authoring?.resolveAsset, runtime, precompile, player: options, presentation, icon: icon?.data, audio, costumes, virtualControls, loadingScreen, loadingBrand});
       const result = await api.export(prepared, forPreview ? 'html' : target, taskContext);
-      pending.signal.throwIfAborted();
+      throwIfAborted(pending.signal);
       if(controller.current!==pending)return;
       const url = URL.createObjectURL(new Blob([new Uint8Array(result.data).buffer], {type: result.type}));
       setWarnings(result.warnings);
